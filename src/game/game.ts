@@ -1,4 +1,6 @@
 import * as THREE from "three/webgpu";
+import { pass } from "three/tsl";
+import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { createRenderer, type Backend } from "../core/renderer";
 import { Hud } from "../ui/hud";
 import {
@@ -21,6 +23,7 @@ export class Game {
   quality: Quality = initialQuality();
   private updaters: ((dt: number, t: number) => void)[] = [];
   private qualityListeners: ((q: Quality) => void)[] = [];
+  private pipeline: THREE.RenderPipeline | null = null;
   private time = 0;
   private last = 0;
   private lowFpsTime = 0;
@@ -70,6 +73,40 @@ export class Game {
     this.hud.setQuality(q);
     for (const fn of this.qualityListeners) fn(q);
     if (announce) this.hud.toast(`품질: ${q}`);
+  }
+
+  // 한 프레임 그리기. high 품질은 등불 번짐(블룸) 효과.
+  renderFrame() {
+    if (QUALITY_PRESETS[this.quality].bloom) {
+      if (!this.pipeline) {
+        this.pipeline = new THREE.RenderPipeline(this.renderer);
+        const scenePass = pass(this.scene, this.camera);
+        const color = scenePass.getTextureNode("output");
+        this.pipeline.outputNode = color.add(bloom(color, 0.55, 0.35, 0.82));
+      }
+      this.pipeline.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  // 자동 확인용: 작은 화면에 그려서 픽셀을 읽음 (WebGPU 도 확인 가능)
+  async snapshot(w = 160, h = 90) {
+    const rt = new THREE.RenderTarget(w, h);
+    const aspect = this.camera.aspect;
+    this.renderer.setRenderTarget(rt);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.camera.aspect = aspect;
+    const px = (await this.renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h)) as Uint8Array;
+    rt.dispose();
+    let sum = 0, bright = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+      sum += l;
+      if (l > 140) bright++;
+    }
+    return { avg: Math.round(sum / (px.length / 4)), brightPct: +((100 * bright) / (px.length / 4)).toFixed(2) };
   }
 
   // 목표 프레임에 맞춰 그리기. 실제 FPS 가 계속 낮으면 품질을 한 단계 내림.

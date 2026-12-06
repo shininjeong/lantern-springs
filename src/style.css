@@ -39,3 +39,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1430; tou
 @media (pointer: coarse) {
   .hud-hint { bottom: 170px; font-size: 13px; }
 }
+
+.loading {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; gap: 18px;
+  background: radial-gradient(ellipse at 50% 60%, #2a2040, #0b1430 70%); transition: opacity 0.5s;
+}
+.loading.done { opacity: 0; pointer-events: none; }
+.loading-title { font-size: 30px; font-weight: 800; letter-spacing: 0.06em; color: var(--gold); text-shadow: 0 0 18px rgba(255, 160, 74, 0.6); text-align: center; }
+.loading-bar { width: 240px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.loading-bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 0.2s; }

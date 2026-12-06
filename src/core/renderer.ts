@@ -10,7 +10,7 @@ export async function createRenderer(antialias: boolean) {
   await renderer.init();
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl";
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   return { renderer, backend, forced: forceWebGL };
 }
