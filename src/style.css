@@ -1,0 +1,10 @@
+:root {
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #fff;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+#app canvas { display: block; }
+.hud {
+  position: fixed; left: 12px; top: 12px; padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.45); border-radius: 8px; font-size: 13px;
+}
