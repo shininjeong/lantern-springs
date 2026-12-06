@@ -40,9 +40,9 @@ export class Physics {
   }
 
   // 아래로 광선을 쏴서 바닥 높이 찾기
-  groundAt(x: number, z: number, fromY = 60, exclude?: RAPIER.Collider) {
+  groundAt(x: number, z: number, fromY = 60, excludeBody?: RAPIER.RigidBody) {
     const ray = new RAPIER.Ray({ x, y: fromY, z }, { x: 0, y: -1, z: 0 });
-    const hit = this.world.castRay(ray, 200, true, undefined, undefined, exclude, undefined, (c) => !c.isSensor());
+    const hit = this.world.castRay(ray, 200, true, undefined, undefined, undefined, excludeBody, (c) => !c.isSensor());
     return hit ? fromY - hit.timeOfImpact : null;
   }
 }

@@ -4,21 +4,36 @@ import type { Physics } from "../core/physics";
 import { Input } from "../core/input";
 import { FollowCamera } from "../core/camera";
 import { Player } from "../player/player";
+import { PULL_LOCAL, Rickshaw } from "../vehicle/rickshaw";
 import type { Templates } from "../world/assets";
 import type { VillageWorld } from "../world/world";
 import type { NightSky } from "../world/sky";
 import { FERRY, groundHeight } from "../world/layout";
 
-// 플레이 중인 모든 것(주인공·카메라·탈것·손님)을 매 프레임 움직임
+export interface Prompt {
+  key: "E" | "F";
+  label: string;
+  run: () => void;
+}
+
+// 플레이 중인 모든 것(주인공·카메라·인력거·손님)을 매 프레임 움직임
 export class Play {
   input: Input;
   cam: FollowCamera;
   player: Player;
+  rickshaw: Rickshaw;
+  driving = false;
   focus = new THREE.Vector3();
+  penaltyMs = 0; // R 다시 세우기 벌점 (판 진행 중에만)
+  running = false;
+  extraPrompts: (() => Prompt | null)[] = []; // 문·나무통 등이 추가
+  onFixed: ((dt: number) => void)[] = [];
+  onFrame: ((dt: number, t: number) => void)[] = [];
   private game: Game;
   private physics: Physics;
   private world: VillageWorld;
   private sky: NightSky;
+  private lookIdle = 0;
 
   constructor(game: Game, physics: Physics, tpl: Templates, world: VillageWorld, sky: NightSky) {
     this.game = game;
@@ -27,28 +42,118 @@ export class Play {
     this.sky = sky;
     this.input = new Input(game.renderer.domElement);
     this.cam = new FollowCamera(game.camera, groundHeight);
-    const start = new THREE.Vector3(FERRY.start[0] - 2.5, 0, FERRY.start[1] + 1.5);
+    const start = new THREE.Vector3(FERRY.start[0] + 1.2, 0, FERRY.start[1] - 3.6);
     start.y = groundHeight(start.x, start.z);
     this.player = new Player(physics, tpl.porter, start);
-    game.scene.add(this.player.mesh);
+    this.rickshaw = new Rickshaw(physics, tpl.rickshaw, tpl.wheel, FERRY.start, Math.PI / 2);
+    game.scene.add(this.player.mesh, this.rickshaw.mesh);
 
     physics.onBeforeStep((dt) => this.fixedStep(dt));
     game.onUpdate((dt, t) => this.update(dt, t));
   }
 
   private fixedStep(dt: number) {
-    this.player.step(dt, this.input, this.cam);
+    if (this.driving) this.rickshaw.step(dt, this.input);
+    else {
+      this.rickshaw.step(dt, null);
+      this.player.step(dt, this.input, this.cam);
+    }
+    for (const fn of this.onFixed) fn(dt);
+  }
+
+  // ---- 타기 / 내리기 ----
+  mount() {
+    this.driving = true;
+    this.player.setOnFoot(false);
+    this.game.hud.toast("인력거를 끌어요");
+  }
+
+  dismount() {
+    const side = this.rickshaw.toWorld(new THREE.Vector3(2.2, 0, 1.3));
+    const y = this.physics.groundAt(side.x, side.z, side.y + 3, this.rickshaw.body) ?? groundHeight(side.x, side.z);
+    this.driving = false;
+    this.player.teleport(new THREE.Vector3(side.x, y, side.z), this.rickshaw.heading);
+    this.player.setOnFoot(true);
+  }
+
+  resetRickshaw() {
+    this.rickshaw.resetToRoad();
+    if (this.running) {
+      this.penaltyMs += 5000;
+      this.game.hud.toast("인력거를 다시 세웠어요 (+5초)");
+    } else this.game.hud.toast("인력거를 다시 세웠어요");
+    if (!this.driving) {
+      const side = this.rickshaw.toWorld(new THREE.Vector3(2.2, 0, 1.3));
+      this.player.teleport(new THREE.Vector3(side.x, groundHeight(side.x, side.z), side.z));
+    }
+  }
+
+  pullPoint() {
+    return this.rickshaw.toWorld(PULL_LOCAL);
+  }
+
+  // 지금 E·F 로 할 수 있는 일
+  private prompts(): Prompt[] {
+    const out: Prompt[] = [];
+    if (this.driving) out.push({ key: "E", label: "내리기", run: () => this.dismount() });
+    else if (this.player.feet.distanceTo(this.pullPoint()) < 2.3 && this.rickshaw.upright > 0.6) {
+      out.push({ key: "E", label: "인력거 끌기", run: () => this.mount() });
+    }
+    for (const fn of this.extraPrompts) {
+      const p = fn();
+      if (p && !out.some((o) => o.key === p.key)) out.push(p);
+    }
+    return out;
   }
 
   private update(dt: number, t: number) {
-    this.input.update();
+    const input = this.input;
+    input.update();
+    const prompts = this.prompts();
+    const e = prompts.find((p) => p.key === "E");
+    const f = prompts.find((p) => p.key === "F");
+    if (input.take("interact") && e) e.run();
+    if (input.take("grab") && f) f.run();
+    if (input.take("reset")) this.resetRickshaw();
+
     this.physics.update(dt);
-    this.player.syncMesh(dt);
-    this.focus.copy(this.player.feet);
-    this.cam.update(dt, this.focus, this.input);
+    this.rickshaw.sync(dt);
+
+    if (this.driving) {
+      // 끄는 사람은 손잡이 앞에 서서 걸음
+      const p = this.pullPoint();
+      const gy = this.physics.groundAt(p.x, p.z, p.y + 2, this.rickshaw.body) ?? groundHeight(p.x, p.z);
+      this.player.heading = this.rickshaw.heading;
+      this.player.speed = Math.abs(this.rickshaw.speed);
+      this.player.teleport(new THREE.Vector3(p.x, gy, p.z), this.rickshaw.heading);
+      this.player.speed = Math.abs(this.rickshaw.speed);
+      this.player.syncMesh(dt);
+      this.focus.copy(this.rickshaw.position);
+      this.cam.distance += (8.5 - this.cam.distance) * Math.min(1, dt * 2);
+      this.lookIdle = input.lookDX || input.lookDY ? 0 : this.lookIdle + dt;
+      if (this.lookIdle > 1 && Math.abs(this.rickshaw.speed) > 1.5) {
+        const h = this.rickshaw.heading + (this.rickshaw.speed < 0 ? Math.PI : 0);
+        this.cam.followHeading(h + Math.PI, dt, 1.8);
+      }
+    } else {
+      this.player.syncMesh(dt);
+      this.focus.copy(this.player.feet);
+      this.cam.distance += (6.5 - this.cam.distance) * Math.min(1, dt * 2);
+    }
+    this.cam.update(dt, this.focus, input);
     this.world.update(t);
     this.sky.update(dt, this.focus);
-    this.game.hud.setHint(this.input.touchUI ? "" : "WASD 이동 · Shift 달리기 · 마우스 드래그로 둘러보기 · Q 품질");
-    this.input.endFrame();
+    for (const fn of this.onFrame) fn(dt, t);
+
+    // 안내 문구와 터치 버튼
+    const hints: string[] = [];
+    if (e) hints.push(`E ${e.label}`);
+    if (f) hints.push(`F ${f.label}`);
+    if (this.rickshaw.flipped) hints.push("R 인력거 다시 세우기");
+    if (!hints.length) hints.push(this.driving ? "W/S 끌기·멈추기 · A/D 방향 · Shift 빨리" : "WASD 이동 · Shift 달리기 · 마우스 드래그로 둘러보기");
+    this.game.hud.setHint(input.touchUI ? (e || f || this.rickshaw.flipped ? hints.join(" · ") : "") : hints.join(" · "));
+    input.setButtonLabel("interact", e ? e.label : null);
+    input.setButtonLabel("grab", f ? f.label : null);
+    input.endFrame();
   }
 }
