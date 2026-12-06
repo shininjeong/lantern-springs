@@ -26,6 +26,7 @@ export class Run {
   private play: Play;
   private sfx: Sfx;
   private lastPhase = 0;
+  private returnTimer = 0; // 안내 완료 뒤 나루터로 돌아가기까지 남은 시간
 
   constructor(physics: Physics, tpl: Templates, village: VillageWorld, play: Play, sfx: Sfx, hooks: RunHooks = {}) {
     this.play = play;
@@ -37,6 +38,7 @@ export class Run {
       onBoard: () => sfx.chime(),
       onServed: (n, b) => {
         sfx.bell();
+        if (n < 5) this.returnTimer = 1.4;
         hooks.onServed?.(n, b);
       },
       onFinished: () => {
@@ -72,6 +74,10 @@ export class Run {
     play.scene.add(this.arrow);
 
     play.onFrame.push((dt, t) => {
+      if (this.returnTimer > 0) {
+        this.returnTimer -= dt;
+        if (this.returnTimer <= 0 && this.guests.active && !this.guests.finished) play.returnToFerry();
+      }
       this.baths.update(dt);
       this.guests.update(dt);
       this.renderStatus();
@@ -85,6 +91,7 @@ export class Run {
   }
 
   start() {
+    this.returnTimer = 0;
     this.play.resetPositions();
     this.play.penaltyMs = 0;
     this.play.running = true;

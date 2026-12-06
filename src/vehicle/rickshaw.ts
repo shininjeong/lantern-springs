@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import { RAPIER, type Physics } from "../core/physics";
 import type { Input } from "../core/input";
 import type { Template } from "../world/assets";
-import { ROADS, distToSegment, groundHeight, type V2 } from "../world/layout";
+import { LAKE_Z, ROADS, STREAM_X, WATER_Y, distToSegment, groundHeight, streamWaterY, type V2 } from "../world/layout";
 
 // 바퀴: 뒤 2개(보이는 큰 바퀴), 앞 2개(끄는 사람 발 위치, 안 보임 · 방향 바꿈)
 const WHEELS: { x: number; y: number; z: number; r: number; front: boolean }[] = [
@@ -136,7 +136,14 @@ export class Rickshaw {
   }
 
   get flipped() {
-    return this.flippedTime > 1.2;
+    return this.flippedTime > 1.2 || this.inWater;
+  }
+
+  // 호수나 개울 물속에 있음 → R 로 꺼내야 함
+  get inWater() {
+    const p = this.position;
+    if (p.z > LAKE_Z + 2 && p.y < WATER_Y + 0.4) return true;
+    return Math.abs(p.x - STREAM_X) < 5 && p.z < LAKE_Z && p.y < streamWaterY(p.z) + 1.5;
   }
 
   placeAt(at: V2, yaw: number) {

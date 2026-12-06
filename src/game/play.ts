@@ -35,6 +35,7 @@ export class Play {
   private world: VillageWorld;
   private sky: NightSky;
   private lookIdle = 0;
+  private waterWarned = false;
 
   constructor(game: Game, physics: Physics, tpl: Templates, world: VillageWorld, sky: NightSky) {
     this.game = game;
@@ -88,6 +89,19 @@ export class Play {
     this.cam.pitch = 0.32;
   }
 
+  // 손님 안내 후 나루터로 자동 귀환 (인력거를 끄는 상태로)
+  returnToFerry() {
+    this.rickshaw.placeAt(FERRY.start, Math.PI / 2);
+    const p = this.pullPoint();
+    this.player.teleport(new THREE.Vector3(p.x, groundHeight(p.x, p.z), p.z), Math.PI);
+    if (!this.driving) {
+      this.driving = true;
+      this.player.setOnFoot(false);
+    }
+    this.cam.yaw = 0;
+    this.game.hud.toast("나루터로 돌아왔어요! 다음 손님이 타요", 2.6);
+  }
+
   resetRickshaw() {
     this.rickshaw.resetToRoad();
     if (this.running) {
@@ -138,6 +152,10 @@ export class Play {
 
     this.physics.update(dt);
     this.rickshaw.sync(dt);
+    // 물에 빠지면 알림 (한 번)
+    const wet = this.rickshaw.inWater;
+    if (wet && !this.waterWarned) this.game.hud.toast(this.input.touchUI ? "물에 빠졌어요! ↺ 버튼으로 꺼내세요" : "물에 빠졌어요! R 을 눌러 꺼내세요", 5);
+    this.waterWarned = wet;
 
     if (this.driving) {
       // 끄는 사람은 손잡이 앞에 서서 걸음
@@ -171,7 +189,7 @@ export class Play {
     const touch = !!input.touchUI;
     if (e) hints.push(touch ? e.label : `E ${e.label}`);
     if (f) hints.push(touch ? f.label : `F ${f.label}`);
-    if (this.rickshaw.flipped) hints.push(touch ? "↺ 버튼으로 다시 세우기" : "R 인력거 다시 세우기");
+    if (this.rickshaw.flipped) hints.push(this.rickshaw.inWater ? (touch ? "물에 빠졌어요! ↺ 버튼으로 꺼내기" : "물에 빠졌어요! R 로 꺼내기") : touch ? "↺ 버튼으로 다시 세우기" : "R 인력거 다시 세우기");
     for (const fn of this.extraHints) {
       const h = fn(touch);
       if (h) hints.unshift(h);
