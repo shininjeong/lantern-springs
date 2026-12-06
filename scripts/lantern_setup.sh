@@ -19,7 +19,7 @@ json() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{co
 say "1/9 프로젝트 받기"
 BUNDLE=$(ls -t "$HOME/Downloads/$NAME"*.bundle 2>/dev/null | head -1 || true)
 if [ -d "$DIR/.git" ]; then
-  if [ -n "$BUNDLE" ]; then git -C "$DIR" pull -q --ff-only "$BUNDLE" main; fi
+  if [ -n "$BUNDLE" ]; then git -C "$DIR" pull -q --no-rebase --no-edit "$BUNDLE" main; fi
 else
   [ -n "$BUNDLE" ] || fail "다운로드 폴더에 $NAME.bundle 이 없어요. 채팅의 파일을 먼저 내려받아 주세요."
   git clone -q -b main "$BUNDLE" "$DIR"
