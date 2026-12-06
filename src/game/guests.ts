@@ -25,6 +25,7 @@ interface Guest {
 }
 
 export interface RunEvents {
+  onBoard?: () => void;
   onServed?: (count: number, bath: BathId) => void;
   onFinished?: (ms: number) => void;
 }
@@ -138,7 +139,10 @@ export class Guests {
           break;
         }
         g.to.copy(R.toWorld(SEAT_LOCAL));
-        if (this.walk(g, dt, 3.5)) g.state = "riding";
+        if (this.walk(g, dt, 3.5)) {
+          g.state = "riding";
+          this.events.onBoard?.();
+        }
         break;
       case "riding": {
         g.pos.copy(R.toWorld(SEAT_LOCAL));

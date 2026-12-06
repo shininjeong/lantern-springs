@@ -8,6 +8,7 @@ import { NightSky } from "./world/sky";
 import { groundHeight } from "./world/layout";
 import { Play } from "./game/play";
 import { Run } from "./game/run";
+import { Sfx } from "./audio/sfx";
 
 async function boot() {
   const loading = document.createElement("div");
@@ -29,13 +30,19 @@ async function boot() {
   });
 
   const play = new Play(game, physics, tpl, world, sky);
-  const run = new Run(physics, tpl, world, play);
+  const sfx = new Sfx();
+  const run = new Run(physics, tpl, world, play, sfx);
+  addEventListener("keydown", (e) => {
+    if (e.code === "KeyM" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      game.hud.toast(sfx.toggleMute() ? "소리 끔 (M)" : "소리 켬 (M)");
+    }
+  });
   if (new URLSearchParams(location.search).get("autostart") === "1") run.start();
 
   loading.classList.add("done");
   setTimeout(() => loading.remove(), 600);
   game.start(() => game.renderFrame());
-  exposeForTests({ game, physics, world, groundHeight, play, run });
+  exposeForTests({ game, physics, world, groundHeight, play, run, sfx });
 }
 
 // ?test=1 일 때만 자동 확인용 정보를 열어 둠 (서버 검사에는 영향 없음)

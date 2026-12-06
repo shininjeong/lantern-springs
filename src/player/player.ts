@@ -39,6 +39,10 @@ export class Player {
     this.syncMesh(0);
   }
 
+  get walkPhaseValue() {
+    return this.walkPhase;
+  }
+
   get feet() {
     const t = this.body.translation();
     return new THREE.Vector3(t.x, t.y - CENTER, t.z);
