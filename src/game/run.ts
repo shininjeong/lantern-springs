@@ -4,6 +4,7 @@ import type { VillageWorld } from "../world/world";
 import type { Play } from "./play";
 import { Baths } from "./baths";
 import { Guests } from "./guests";
+import { Barrels } from "./barrels";
 import { BATHS, GUEST_ORDER, type BathId } from "../world/layout";
 
 export interface RunHooks {
@@ -16,11 +17,13 @@ export interface RunHooks {
 export class Run {
   baths: Baths;
   guests: Guests;
+  barrels: Barrels;
   private play: Play;
 
   constructor(physics: Physics, tpl: Templates, village: VillageWorld, play: Play, hooks: RunHooks = {}) {
     this.play = play;
     this.baths = new Baths(physics, tpl, village, play.scene);
+    this.barrels = new Barrels(physics, tpl, play);
     this.guests = new Guests(physics, tpl, this.baths, play, play.scene, {
       onServed: (n, b) => hooks.onServed?.(n, b),
       onFinished: () => {
@@ -61,6 +64,7 @@ export class Run {
     this.play.penaltyMs = 0;
     this.play.running = true;
     for (const id of Object.keys(BATHS) as BathId[]) this.baths.close(id);
+    this.barrels.resetAll();
     this.guests.start();
   }
 

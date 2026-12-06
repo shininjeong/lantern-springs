@@ -1,0 +1,126 @@
+import * as THREE from "three/webgpu";
+import { RAPIER, type Physics } from "../core/physics";
+import type { Templates } from "../world/assets";
+import { BARREL_SPOTS, groundHeight } from "../world/layout";
+import type { Play } from "./play";
+
+interface Barrel {
+  body: RAPIER.RigidBody;
+  mesh: THREE.Object3D;
+  home: THREE.Vector3;
+}
+
+const HALF_H = 0.45;
+const RADIUS = 0.43;
+
+// 길을 막는 나무통: 강체 + CCD (빨리 던져도 얇은 벽을 뚫지 않음)
+export class Barrels {
+  list: Barrel[] = [];
+  held: Barrel | null = null;
+  onThrow?: () => void;
+  private play: Play;
+
+  constructor(physics: Physics, tpl: Templates, play: Play) {
+    this.play = play;
+    const world = physics.world;
+    for (const s of BARREL_SPOTS) {
+      const len = Math.hypot(s.dir[0], s.dir[1]);
+      const ax = s.dir[0] / len, az = s.dir[1] / len;
+      for (const k of [-1.8, -0.6, 0.6, 1.8]) {
+        const x = s.at[0] + ax * k, z = s.at[1] + az * k;
+        const home = new THREE.Vector3(x, groundHeight(x, z) + HALF_H + 0.02, z);
+        const body = world.createRigidBody(
+          RAPIER.RigidBodyDesc.dynamic().setTranslation(home.x, home.y, home.z).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.3),
+        );
+        world.createCollider(RAPIER.ColliderDesc.cylinder(HALF_H, RADIUS).setDensity(115).setFriction(0.9).setRestitution(0.15), body);
+        const mesh = tpl.barrel.object.clone();
+        play.scene.add(mesh);
+        this.list.push({ body, mesh, home });
+      }
+    }
+
+    play.extraPrompts.push(() => {
+      if (play.driving) return null;
+      if (this.held) return { key: "F", label: "나무통 던지기", run: () => this.throwHeld() };
+      const b = this.nearest(play.player.feet, 1.9);
+      return b ? { key: "F", label: "나무통 잡기", run: () => this.grab(b) } : null;
+    });
+    play.onFixed.push(() => this.carry());
+    play.onFrame.push(() => this.sync());
+  }
+
+  nearest(p: THREE.Vector3, max: number) {
+    let best: Barrel | null = null, bd = max;
+    for (const b of this.list) {
+      const t = b.body.translation();
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d < bd && Math.abs(t.y - (p.y + 0.5)) < 1.5) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  private carryPoint() {
+    const P = this.play.player;
+    const f = P.feet;
+    return new THREE.Vector3(f.x + Math.sin(P.heading) * 1.0, f.y + 1.45, f.z + Math.cos(P.heading) * 1.0);
+  }
+
+  grab(b: Barrel) {
+    this.held = b;
+    b.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+  }
+
+  throwHeld() {
+    const b = this.held;
+    if (!b) return;
+    this.held = null;
+    const P = this.play.player;
+    const c = this.carryPoint();
+    b.body.setTranslation(c, true);
+    b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    const sp = 11;
+    b.body.setLinvel({ x: Math.sin(P.heading) * sp, y: 4.5, z: Math.cos(P.heading) * sp }, true);
+    b.body.setAngvel({ x: Math.cos(P.heading) * 6, y: 0, z: -Math.sin(P.heading) * 6 }, true);
+    this.onThrow?.();
+  }
+
+  // 들고 있는 동안 주인공 앞에 붙임. 인력거를 끌기 시작하면 내려놓음.
+  private carry() {
+    const b = this.held;
+    if (!b) return;
+    if (this.play.driving) {
+      this.held = null;
+      b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      return;
+    }
+    const c = this.carryPoint();
+    b.body.setNextKinematicTranslation(c);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, this.play.player.heading, 0, "YXZ"));
+    b.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+  }
+
+  private sync() {
+    for (const b of this.list) {
+      const t = b.body.translation(), r = b.body.rotation();
+      b.mesh.position.set(t.x, t.y, t.z);
+      b.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+      if (t.y < -30) this.resetOne(b); // 맵 밖으로 떨어짐
+    }
+  }
+
+  private resetOne(b: Barrel) {
+    b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    b.body.setTranslation(b.home, true);
+    b.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  resetAll() {
+    this.held = null;
+    for (const b of this.list) this.resetOne(b);
+  }
+}
