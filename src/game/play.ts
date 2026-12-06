@@ -166,9 +166,10 @@ export class Play {
 
     // 안내 문구와 터치 버튼
     const hints: string[] = [];
-    if (e) hints.push(`E ${e.label}`);
-    if (f) hints.push(`F ${f.label}`);
-    if (this.rickshaw.flipped) hints.push("R 인력거 다시 세우기");
+    const touch = !!input.touchUI;
+    if (e) hints.push(touch ? e.label : `E ${e.label}`);
+    if (f) hints.push(touch ? f.label : `F ${f.label}`);
+    if (this.rickshaw.flipped) hints.push(touch ? "↺ 버튼으로 다시 세우기" : "R 인력거 다시 세우기");
     if (!hints.length) hints.push(this.driving ? "W/S 끌기·멈추기 · A/D 방향 · Shift 빨리" : "WASD 이동 · Shift 달리기 · 마우스 드래그로 둘러보기");
     const showHint = input.enabled && (!input.touchUI || !!e || !!f || this.rickshaw.flipped);
     this.game.hud.setHint(showHint ? hints.join(" · ") : "");
