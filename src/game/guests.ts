@@ -37,6 +37,7 @@ export class Guests {
   elapsedMs = 0;
   active = false;
   finished = false;
+  private startWall = 0; // 판 시작 시각 (실제 시계)
   private wrongWarned: BathId | null = null;
   private physics: Physics;
   private tpl: Templates;
@@ -58,6 +59,7 @@ export class Guests {
     this.clear();
     this.served = 0;
     this.elapsedMs = 0;
+    this.startWall = performance.now();
     this.finished = false;
     this.active = true;
     this.spawn(0);
@@ -117,7 +119,8 @@ export class Guests {
 
   update(dt: number) {
     if (!this.active || this.finished) return;
-    this.elapsedMs += dt * 1000;
+    // 실제 시계로 잼: 화면이 느려지거나 다른 탭에 갔다 와도 서버가 잰 시간과 맞음
+    this.elapsedMs = performance.now() - this.startWall;
     const g = this.current;
     if (!g) return;
     const R = this.play.rickshaw;
