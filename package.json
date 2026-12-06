@@ -1,5 +1,5 @@
 {
-  "name": "open-world-3d",
+  "name": "lantern-springs",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,7 +12,12 @@
     "cf:types": "wrangler types"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/pg": "^8.23.1",
     "@types/three": "^0.187.0",
+    "meshoptimizer": "^1.3.0",
     "neonctl": "^9.15.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
@@ -20,6 +25,7 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "pg": "^8.23.1",
     "pretendard": "^1.3.9",
     "three": "^0.187.0"
   }

@@ -1,91 +1,39 @@
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./style.css";
-import * as THREE from "three";
-import RAPIER from "@dimforge/rapier3d-compat";
-import { QUALITY_PRESETS, TARGET_FPS, defaultQuality, type Quality } from "./lib/quality";
+import * as THREE from "three/webgpu";
+import { Game } from "./game/game";
 
-// 3D 에셋을 불러올 때는 항상 mediaUrl() 을 쓰세요. 예: loader.load(mediaUrl("models/world.glb"))
+async function boot() {
+  const game = new Game();
+  await game.init(document.querySelector<HTMLElement>("#app")!);
 
-async function start() {
-  await RAPIER.init();
-
-  let quality: Quality = defaultQuality();
-  const preset = () => QUALITY_PRESETS[quality];
-
-  const renderer = new THREE.WebGLRenderer({ antialias: quality !== "low" });
-  renderer.setPixelRatio(preset().pixelRatio);
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = preset().shadows;
-  document.querySelector("#app")!.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fd3ff);
-  scene.fog = new THREE.Fog(0x9fd3ff, 40, 160);
-
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
-  camera.position.set(8, 6, 12);
-  camera.lookAt(0, 0, 0);
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(20, 30, 10);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(preset().shadowMapSize);
-  scene.add(sun);
-
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: 0x6aa84f }),
-  );
+  // 임시 장면 (2단계에서 마을로 교체)
+  const { scene, camera } = game;
+  scene.add(new THREE.HemisphereLight(0x3a4a7a, 0x1a1410, 1.2));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x2f4a2a }));
   ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
   scene.add(ground);
+  const lantern = new THREE.Mesh(
+    new THREE.SphereGeometry(0.6, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9a2e, emissiveIntensity: 3 }),
+  );
+  lantern.position.set(0, 2, 0);
+  scene.add(lantern);
+  camera.position.set(6, 4, 8);
+  camera.lookAt(0, 1.5, 0);
+  game.onUpdate((_, t) => (lantern.position.y = 2 + Math.sin(t * 2) * 0.2));
 
-  // 물리 월드 (움직임 같은 순간 상태는 메모리에만 — DB에 쓰지 않음)
-  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  world.createCollider(RAPIER.ColliderDesc.cuboid(100, 0.1, 100).setTranslation(0, -0.1, 0));
-
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff8844 }));
-  box.castShadow = true;
-  scene.add(box);
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 8, 0).setAngvel({ x: 1, y: 2, z: 0 }));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5).setRestitution(0.4), body);
-
-  const hud = document.createElement("div");
-  hud.className = "hud";
-  document.body.appendChild(hud);
-  const updateHud = () => (hud.textContent = `품질: ${quality} · 목표 ${TARGET_FPS}fps (Q 키로 변경)`);
-  updateHud();
-
-  addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() !== "q") return;
-    quality = quality === "low" ? "medium" : quality === "medium" ? "high" : "low";
-    renderer.setPixelRatio(preset().pixelRatio);
-    renderer.shadowMap.enabled = preset().shadows;
-    sun.shadow.mapSize.setScalar(preset().shadowMapSize);
-    sun.shadow.map?.dispose();
-    sun.shadow.map = null;
-    updateHud();
-  });
-
-  addEventListener("resize", () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  });
-
-  const frameInterval = 1000 / TARGET_FPS;
-  let last = 0;
-  renderer.setAnimationLoop((now) => {
-    if (now - last < frameInterval - 1) return;
-    last = now;
-    world.step();
-    const p = body.translation();
-    const r = body.rotation();
-    box.position.set(p.x, p.y, p.z);
-    box.quaternion.set(r.x, r.y, r.z, r.w);
-    renderer.render(scene, camera);
-  });
+  game.start(() => game.renderer.render(scene, camera));
+  exposeForTests(game);
 }
 
-start();
+// ?test=1 일 때만 자동 확인용 정보를 열어 둠 (서버 검사에는 영향 없음)
+function exposeForTests(game: Game) {
+  if (new URLSearchParams(location.search).get("test") !== "1") return;
+  (window as unknown as { __game: Game }).__game = game;
+}
+
+boot().catch((err) => {
+  console.error(err);
+  document.body.insertAdjacentHTML("beforeend", `<div class="fatal">화면을 시작하지 못했어요: ${String(err?.message ?? err)}</div>`);
+});
