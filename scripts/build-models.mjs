@@ -1,5 +1,5 @@
 // 등불 온천 마을의 3D 모델을 코드로 만들어 GLB(Meshopt 압축) 하나로 저장합니다.
-// 실행: npm run assets:build  →  public/media/models/village.v3.glb
+// 실행: npm run assets:build  →  public/media/models/village.v4.glb
 // - 색은 버텍스 컬러(텍스처 파일 없음). 재질: vc(일반) · glow(등불·창문) · spirit(신령 후광·달빛) · water
 // - 이름이 col_ 로 시작하는 빈 노드 = 충돌 상자(크기 = scale, 회전 = rotation). 화면에는 안 그림.
 import * as THREE from "three";
@@ -10,7 +10,7 @@ import { reorder, quantize, meshopt, dedup, weld } from "@gltf-transform/functio
 import { MeshoptEncoder } from "meshoptimizer";
 import { mkdirSync } from "node:fs";
 
-const OUT = "public/media/models/village.v3.glb";
+const OUT = "public/media/models/village.v4.glb";
 
 // ---------- 모양 도우미 ----------
 class Model {
@@ -305,6 +305,60 @@ bathModel("bath_fall", 0x6fb2ff, 0x2b3c5a, false);
   m.cyl(C.wood, 0.37, 0.37, 0.075, 18, [0, 0, 0], [Math.PI / 2, 0, 0]);
   m.cyl(C.woodDark, 0.08, 0.08, 0.12, 8, [0, 0, 0], [Math.PI / 2, 0, 0]);
   for (let i = 0; i < 6; i++) m.box(C.woodDark, [0.05, 0.72, 0.03], [0, 0, 0.045], [0, 0, (i * Math.PI) / 6]);
+}
+
+// ---------- 인력거 꾸미기 (인력거와 같은 좌표에 겹쳐 붙임, 모양만 바뀜) ----------
+{
+  // 등불 인력거: 덮개 둘레 작은 등불 줄 + 뒤쪽 높은 등불 + 손잡이 끝 등불
+  const m = model("deco_lantern");
+  for (const z of [-0.68, 0.68]) {
+    for (const x of [-0.95, -0.65, -0.35, -0.05]) {
+      const y = 1.85 + (x + 0.5) * 0.2 - 0.2;
+      m.cyl(C.ink, 0.008, 0.008, 0.12, 4, [x, y + 0.12, z]);
+      m.ball(C.lantern, 0.075, [x, y, z], [1, 1.3, 1], "glow", 8);
+    }
+    m.box(0xb8362a, [1.05, 0.02, 0.02], [-0.5, 1.81, z], [0, 0, 0.2]); // 줄
+  }
+  m.cyl(C.woodDark, 0.03, 0.03, 1.0, 6, [-1.05, 2.1, 0]);
+  m.box(C.woodDark, [0.35, 0.04, 0.04], [-1.0, 2.58, 0]);
+  m.ball(C.lantern, 0.16, [-0.85, 2.4, 0], [1, 1.35, 1], "glow", 10);
+  for (const z of [-0.52, 0.52]) m.ball(C.lantern, 0.1, [2.35, 0.6, z], [1, 1.3, 1], "glow", 8);
+}
+{
+  // 꽃가마 인력거: 분홍 지붕 + 금빛 꼭지 + 꽃 장식 + 걷어 올린 붉은 발
+  const m = model("deco_flower");
+  m.roof(0xd9577a, 1.35, 1.55, 0.42, 0.18, [-0.5, 2.17, 0]);
+  m.box(0xf2c6d3, [1.4, 0.06, 1.6], [-0.5, 1.95, 0]); // 처마
+  m.ball(C.gold, 0.07, [-0.5, 2.45, 0]);
+  const flowers = [0xff8fb1, 0xfff1f5, 0xffd34d, 0xff6f91];
+  let k = 0;
+  for (const x of [-1.15, -0.85, -0.5, -0.15, 0.15]) for (const z of [-0.8, 0.8]) m.ball(flowers[k++ % 4], 0.075, [x, 1.95, z], [1, 0.8, 1], "vc", 8);
+  for (const z of [-0.55, -0.2, 0.2, 0.55]) m.ball(flowers[k++ % 4], 0.075, [0.18, 1.95, z], [1, 0.8, 1], "vc", 8);
+  for (const z of [-0.67, 0.67]) {
+    for (const x of [-0.95, -0.05]) m.box(0xb8303a, [0.16, 0.85, 0.03], [x, 1.45, z]); // 걷은 발
+    m.box(C.gold, [0.95, 0.05, 0.035], [-0.5, 1.1, z]);
+  }
+  for (const z of [-0.52, 0.52]) m.ball(0xff8fb1, 0.08, [2.35, 0.48, z], [1, 1, 1], "vc", 8);
+}
+{
+  // 금빛 용 인력거: 금빛 지붕(처마 끝이 들림) + 금빛 옆판 + 손잡이 끝 용머리 + 여의주
+  const m = model("deco_dragon");
+  m.roof(C.gold, 1.35, 1.55, 0.4, 0.15, [-0.5, 2.16, 0]);
+  m.box(0x8a1f1f, [1.4, 0.06, 1.6], [-0.5, 1.95, 0]);
+  for (const x of [-1.2, 0.2]) for (const z of [-0.8, 0.8]) m.cone(C.gold, 0.05, 0.22, 6, [x, 2.02, z], [x > -0.5 ? 0 : 0, 0, x > -0.5 ? -0.6 : 0.6]);
+  m.ball(0xdff6ff, 0.08, [-0.5, 2.42, 0], [1, 1, 1], "spirit", 10);
+  for (const z of [-0.665, 0.665]) {
+    m.box(C.gold, [1.12, 0.5, 0.02], [-0.3, 0.55, z]);
+    m.box(0x2e7a6e, [0.8, 0.12, 0.025], [-0.3, 0.55, z]);
+  }
+  // 용머리 (손잡이 가로대 가운데)
+  m.box(0x2e7a6e, [0.3, 0.2, 0.22], [2.5, 0.55, 0]);
+  m.box(C.gold, [0.16, 0.1, 0.18], [2.68, 0.5, 0]);
+  for (const z of [-0.07, 0.07]) {
+    m.cone(0xf0e2b0, 0.03, 0.22, 5, [2.42, 0.72, z], [0, 0, 0.7]);
+    m.ball(C.lantern, 0.03, [2.6, 0.6, z * 1.4], [1, 1, 1], "glow", 6);
+  }
+  m.ball(0xdff6ff, 0.07, [2.82, 0.5, 0], [1, 1, 1], "spirit", 10);
 }
 
 // ---------- 사람 (발이 원점, 앞 = +z) ----------
