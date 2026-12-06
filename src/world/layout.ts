@@ -26,7 +26,7 @@ export const BATHS: Record<BathId, BathSite> = {
   fall: { id: "fall", name: "폭포탕", short: "폭", color: 0x6fb2ff, center: [62, -26], yaw: 0, drop: [62, -13] },
 };
 
-export const FERRY = { dock: [0, 104] as V2, guestSpawn: [3.5, 95] as V2, pickup: [0, 89] as V2, start: [1.2, 86] as V2 };
+export const FERRY = { dock: [0, 104] as V2, guestSpawn: [3.8, 91] as V2, pickup: [0, 89] as V2, start: [1.2, 86] as V2 };
 export const HALL: V2 = [0, 0]; // 등불관
 export const PLAZA_R = 30;
 export const BRIDGE = { from: [28, 30] as V2, to: [52, 30] as V2 };

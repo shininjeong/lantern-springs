@@ -7,6 +7,7 @@ import { VillageWorld } from "./world/world";
 import { NightSky } from "./world/sky";
 import { groundHeight } from "./world/layout";
 import { Play } from "./game/play";
+import { Run } from "./game/run";
 
 async function boot() {
   const loading = document.createElement("div");
@@ -28,11 +29,13 @@ async function boot() {
   });
 
   const play = new Play(game, physics, tpl, world, sky);
+  const run = new Run(physics, tpl, world, play);
+  if (new URLSearchParams(location.search).get("autostart") === "1") run.start();
 
   loading.classList.add("done");
   setTimeout(() => loading.remove(), 600);
   game.start(() => game.renderFrame());
-  exposeForTests({ game, physics, world, groundHeight, play });
+  exposeForTests({ game, physics, world, groundHeight, play, run });
 }
 
 // ?test=1 일 때만 자동 확인용 정보를 열어 둠 (서버 검사에는 영향 없음)

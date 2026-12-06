@@ -88,6 +88,13 @@ export class Play {
     }
   }
 
+  get hud() {
+    return this.game.hud;
+  }
+  get scene() {
+    return this.game.scene;
+  }
+
   pullPoint() {
     return this.rickshaw.toWorld(PULL_LOCAL);
   }

@@ -119,7 +119,7 @@ export class Rickshaw {
       const c = this.body.worldCom();
       this.body.applyImpulseAtPoint({ x: f.x, y: 0, z: f.z }, c, true);
     }
-    this.vc.updateVehicle(dt);
+    this.vc.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
   }
 
   // 화면 동기화 + 뒤집힘 시간
