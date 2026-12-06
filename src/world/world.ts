@@ -265,5 +265,26 @@ export class VillageWorld {
     for (const [x, z, sx, sz] of [[h, 0, 1, h], [-h, 0, 1, h], [0, -h, h, 1], [0, LAKE_Z + 14, h, 1]]) {
       world.createCollider(RAPIER.ColliderDesc.cuboid(sx, 40, sz).setTranslation(x, 10, z), body);
     }
+    // 호숫가·나루터 둘레의 보이지 않는 난간 (인력거가 물에 빠지지 않게). 나루터 위로는 걸어갈 수 있음
+    const shoreZ = LAKE_Z + 2.6, dockHalf = 3.6, dockEnd = LAKE_Z + 14.2;
+    const wall = (cx: number, cz: number, hx: number, hz: number) =>
+      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 1.2, hz).setTranslation(cx, 0.6, cz), body);
+    const sideLen = (h - dockHalf) / 2;
+    wall(-(dockHalf + sideLen), shoreZ, sideLen, 0.2);
+    wall(dockHalf + sideLen, shoreZ, sideLen, 0.2);
+    wall(-dockHalf, (shoreZ + dockEnd) / 2, 0.2, (dockEnd - shoreZ) / 2);
+    wall(dockHalf, (shoreZ + dockEnd) / 2, 0.2, (dockEnd - shoreZ) / 2);
+    // 개울 양옆 난간 (다리로만 건넘)
+    for (const side of [-1, 1]) {
+      const x = STREAM_X + side * 6.2;
+      const segs: [number, number][] = [[-118, BRIDGE.from[1] - 3.2], [BRIDGE.from[1] + 3.2, shoreZ]];
+      for (const [z0, z1] of segs) {
+        for (let z = z0; z < z1; z += 8) {
+          const zEnd = Math.min(z + 8, z1);
+          const y = Math.max(groundHeight(x, z), groundHeight(x, zEnd));
+          world.createCollider(RAPIER.ColliderDesc.cuboid(0.2, 1.2, (zEnd - z) / 2 + 0.1).setTranslation(x, y + 0.6, (z + zEnd) / 2), body);
+        }
+      }
+    }
   }
 }
