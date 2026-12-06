@@ -101,8 +101,20 @@ export class Rickshaw {
         if (sp > 0.6) brake = 6;
         else push = 500 * forward * Math.max(0, 1 - Math.max(0, -sp) / 3);
       } else brake = 1.5;
-      const steerMax = 0.55 - Math.min(0.3, Math.abs(sp) * 0.025);
+      const steerMax = 0.7 - Math.min(0.3, Math.abs(sp) * 0.025);
       steerTarget = -input.move.x * steerMax;
+      // 제자리·천천히 돌기: 끄는 사람이 손잡이를 돌리듯 몸체를 직접 돌림 (빠를수록 약하게)
+      const turn = input.move.x;
+      const w = 1 - Math.min(1, Math.abs(sp) / 4);
+      if (Math.abs(turn) > 0.1 && w > 0 && this.upright > 0.6) {
+        const r = this.body.rotation();
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -turn * 1.7 * w * dt).multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+        this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+        const v = this.body.linvel();
+        const f = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+        const along = v.x * f.x + v.z * f.z; // 돌린 방향으로 속도도 맞춤 (옆으로 미끄러지지 않게)
+        this.body.setLinvel({ x: f.x * along, y: v.y, z: f.z * along }, true);
+      }
     } else {
       brake = 4;
     }
