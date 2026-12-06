@@ -83,9 +83,14 @@ export class Barrels {
     for (const b of list) {
       const p = b.body.translation();
       const rel = new THREE.Vector3(p.x - c.x, 0, p.z - c.z);
-      const dir = rel.dot(side) >= 0 ? 1 : -1;
-      const v = side.clone().multiplyScalar(dir * (11 + Math.random() * 2)).addScaledVector(fwd, 3);
-      b.body.setLinvel({ x: v.x, y: 5 + Math.random(), z: v.z }, true);
+      const off = rel.dot(side);
+      const dir = off >= 0 ? 1 : -1;
+      const v = side.clone().multiplyScalar(dir * (13 + Math.random() * 2)).addScaledVector(fwd, 0.5);
+      const lift = 5 + Math.max(0, 2.2 - Math.abs(off)) * 2.5; // 안쪽 통은 더 높이 → 바깥 통에 걸리지 않고 넘어감
+      // 비탈에서 굴러 길로 되돌아오지 않게: 치운 통은 금방 멈추도록 감쇠를 키움 (판을 새로 시작하면 원래대로)
+      b.body.setLinearDamping(0.5);
+      b.body.setAngularDamping(4);
+      b.body.setLinvel({ x: v.x, y: lift, z: v.z }, true);
       b.body.setAngvel({ x: Math.random() * 6 - 3, y: 0, z: Math.random() * 6 - 3 }, true);
     }
     this.stuckTime = 0;
@@ -139,6 +144,7 @@ export class Barrels {
     b.body.setTranslation(c, true);
     b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     b.body.collider(0).setSensor(false);
+    b.body.setAngularDamping(2.5); // 던진 통도 비탈에서 길로 굴러 내려오지 않게
     const sp = 11;
     b.body.setLinvel({ x: Math.sin(P.heading) * sp, y: 4.5, z: Math.cos(P.heading) * sp }, true);
     b.body.setAngvel({ x: Math.cos(P.heading) * 6, y: 0, z: -Math.sin(P.heading) * 6 }, true);
@@ -197,6 +203,8 @@ export class Barrels {
     b.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     b.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    b.body.setLinearDamping(0.05);
+    b.body.setAngularDamping(0.3);
   }
 
   resetAll() {
