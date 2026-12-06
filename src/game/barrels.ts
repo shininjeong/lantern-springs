@@ -18,11 +18,16 @@ export class Barrels {
   list: Barrel[] = [];
   held: Barrel | null = null;
   onThrow?: () => void;
+  private world: RAPIER.World;
+  blocked = false; // 인력거가 나무통에 막혀 있음
+  private stuckTime = 0;
+  private lastToast = -99;
   private play: Play;
 
   constructor(physics: Physics, tpl: Templates, play: Play) {
     this.play = play;
     const world = physics.world;
+    this.world = world;
     for (const s of BARREL_SPOTS) {
       const len = Math.hypot(s.dir[0], s.dir[1]);
       const ax = s.dir[0] / len, az = s.dir[1] / len;
@@ -32,7 +37,7 @@ export class Barrels {
         const body = world.createRigidBody(
           RAPIER.RigidBodyDesc.dynamic().setTranslation(home.x, home.y, home.z).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.3),
         );
-        world.createCollider(RAPIER.ColliderDesc.cylinder(HALF_H, RADIUS).setDensity(115).setFriction(0.9).setRestitution(0.15), body);
+        world.createCollider(RAPIER.ColliderDesc.cylinder(HALF_H, RADIUS).setDensity(230).setFriction(1.0).setRestitution(0.15), body);
         const mesh = tpl.barrel.object.clone();
         play.scene.add(mesh);
         this.list.push({ body, mesh, home });
@@ -46,7 +51,13 @@ export class Barrels {
       return b ? { key: "F", label: "나무통 잡기", run: () => this.grab(b) } : null;
     });
     play.onFixed.push(() => this.carry());
-    play.onFrame.push(() => this.sync());
+    play.onFrame.push((dt, t) => {
+      this.sync();
+      this.checkBlocked(dt, t);
+    });
+    play.extraHints.push((touch) =>
+      this.blocked ? (touch ? "나무통이 길을 막았어요! [타기]로 내려서 [잡기]로 치우세요" : "나무통이 길을 막았어요! E로 내려서 F로 들어 던지세요") : null,
+    );
   }
 
   nearest(p: THREE.Vector3, max: number) {
@@ -71,6 +82,7 @@ export class Barrels {
   grab(b: Barrel) {
     this.held = b;
     b.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    b.body.collider(0).setSensor(true); // 드는 동안은 아무것도 밀지 않음 (인력거가 튕겨 나가지 않게)
   }
 
   throwHeld() {
@@ -79,8 +91,18 @@ export class Barrels {
     this.held = null;
     const P = this.play.player;
     const c = this.carryPoint();
+    // 놓는 자리가 인력거·벽과 겹치면 겹치지 않을 때까지 위로 올려서 던짐
+    const world = this.world;
+    const ball = new RAPIER.Ball(RADIUS + 0.05);
+    for (let i = 0; i < 6; i++) {
+      let hit = false;
+      world.intersectionsWithShape(c, { x: 0, y: 0, z: 0, w: 1 }, ball, () => ((hit = true), false), RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, b.body);
+      if (!hit) break;
+      c.y += 0.5;
+    }
     b.body.setTranslation(c, true);
     b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    b.body.collider(0).setSensor(false);
     const sp = 11;
     b.body.setLinvel({ x: Math.sin(P.heading) * sp, y: 4.5, z: Math.cos(P.heading) * sp }, true);
     b.body.setAngvel({ x: Math.cos(P.heading) * 6, y: 0, z: -Math.sin(P.heading) * 6 }, true);
@@ -94,12 +116,33 @@ export class Barrels {
     if (this.play.driving) {
       this.held = null;
       b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      b.body.collider(0).setSensor(false);
       return;
     }
     const c = this.carryPoint();
     b.body.setNextKinematicTranslation(c);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, this.play.player.heading, 0, "YXZ"));
     b.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+  }
+
+  // 끌고 있는데 앞에 나무통이 있고 거의 못 움직이면 → 안내
+  private checkBlocked(dt: number, t: number) {
+    const P = this.play;
+    const R = P.rickshaw;
+    const front = R.toWorld(new THREE.Vector3(2.2, 0, 0));
+    const near = this.list.some((b) => {
+      const p = b.body.translation();
+      return Math.hypot(p.x - front.x, p.z - front.z) < 2.4;
+    });
+    const pushing = P.driving && P.input.move.y > 0.3 && Math.abs(R.speed) < 1.5;
+    if (!near) this.stuckTime = 0;
+    else if (pushing) this.stuckTime += dt;
+    this.blocked = near && this.stuckTime > 0.5;
+    if (this.blocked && t - this.lastToast > 10) {
+      this.lastToast = t;
+      P.hud.toast(P.input.touchUI ? "나무통이 길을 막았어요! [타기]로 내려서 [잡기]로 치우세요" : "나무통이 길을 막았어요! E로 내려서 F로 들어 던지세요", 4);
+    }
+    if (!P.driving && !this.held && this.blocked) this.blocked = this.nearest(P.player.feet, 6) !== null;
   }
 
   private sync() {
@@ -113,6 +156,7 @@ export class Barrels {
 
   private resetOne(b: Barrel) {
     b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    b.body.collider(0).setSensor(false);
     b.body.setTranslation(b.home, true);
     b.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);

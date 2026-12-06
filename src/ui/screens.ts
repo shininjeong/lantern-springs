@@ -100,7 +100,11 @@ export class Screens {
       tr.append(h("th", undefined, k), h("td", undefined, v));
       t.append(tr);
     }
-    d.append(t, h("p", "small", "손님을 태우려면 나루터에서 인력거를 멈추세요. 탕 앞 구역에서 멈추면 손님이 내려요. 문을 열어 주면 손님이 들어가요."));
+    d.append(
+      t,
+      h("p", "small", "손님을 태우려면 나루터에서 인력거를 멈추세요. 탕 앞 구역에서 멈추면 손님이 내려요. 인력거에서 내려 문을 열어 주면 손님이 들어가요."),
+      h("p", "small", "길을 막은 나무통은 인력거로 밀리지 않아요. 내려서 들어 길 밖으로 던지세요."),
+    );
     return d;
   }
 

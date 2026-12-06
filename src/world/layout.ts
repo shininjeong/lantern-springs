@@ -81,9 +81,11 @@ export function distToRoads(x: number, z: number) {
   return d;
 }
 
-// 언덕(북쪽이 높음) + 잔물결, 광장·탕 자리는 평평하게
+// 계단식 언덕: 나루터(0m) → 완만한 오르막 → 광장 평지(6m) → 완만한 오르막 → 노천탕 언덕 평지(12m)
+// (광장을 따로 깎아 평평하게 만들면 가장자리에 인력거가 못 오르는 턱이 생겨서 이렇게 만듦)
+export const PLAZA_Y = 6;
 export function baseHeight(z: number) {
-  return 18 * smoothstep(88, -92, z);
+  return PLAZA_Y * smoothstep(92, 24, z) + 6 * smoothstep(-20, -76, z);
 }
 
 export function groundNoChannel(x: number, z: number) {
@@ -95,13 +97,14 @@ export function groundNoChannel(x: number, z: number) {
   const edge = Math.max(Math.abs(x), Math.abs(z < 0 ? z : 0));
   y += 10 * smoothstep(96, 118, edge);
   // 평평한 자리
-  const flat = (cx: number, cz: number, r: number) => {
+  const flat = (cx: number, cz: number, r: number, level: number, blend: number) => {
     const d = Math.hypot(x - cx, z - cz);
-    const w = 1 - smoothstep(r, r + 8, d);
-    y = y * (1 - w) + baseHeight(cz) * w;
+    const w = 1 - smoothstep(r, r + blend, d);
+    y = y * (1 - w) + level * w;
   };
-  flat(HALL[0], HALL[1], PLAZA_R);
-  for (const b of Object.values(BATHS)) flat(b.center[0], b.center[1], 12);
+  // 광장은 계단식 언덕의 평지(-20 < z < 24)라서 따로 깎지 않음
+  // 탕 자리는 앞쪽(하차 구역) 높이에 맞춰 평평하게 → 들어가는 길에 턱이 없음
+  for (const b of Object.values(BATHS)) flat(b.center[0], b.center[1], 12, baseHeight(b.drop[1]), 14);
   // 남쪽 호수
   y -= 4.5 * smoothstep(LAKE_Z + 2, LAKE_Z + 12, z);
   return y;

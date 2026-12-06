@@ -27,6 +27,7 @@ export class Play {
   penaltyMs = 0; // R 다시 세우기 벌점 (판 진행 중에만)
   running = false;
   extraPrompts: (() => Prompt | null)[] = []; // 문·나무통 등이 추가
+  extraHints: ((touch: boolean) => string | null)[] = []; // 상황 안내 (예: 나무통에 막힘)
   onFixed: ((dt: number) => void)[] = [];
   onFrame: ((dt: number, t: number) => void)[] = [];
   private game: Game;
@@ -170,8 +171,12 @@ export class Play {
     if (e) hints.push(touch ? e.label : `E ${e.label}`);
     if (f) hints.push(touch ? f.label : `F ${f.label}`);
     if (this.rickshaw.flipped) hints.push(touch ? "↺ 버튼으로 다시 세우기" : "R 인력거 다시 세우기");
+    for (const fn of this.extraHints) {
+      const h = fn(touch);
+      if (h) hints.unshift(h);
+    }
     if (!hints.length) hints.push(this.driving ? "W/S 끌기·멈추기 · A/D 방향 · Shift 빨리" : "WASD 이동 · Shift 달리기 · 마우스 드래그로 둘러보기");
-    const showHint = input.enabled && (!input.touchUI || !!e || !!f || this.rickshaw.flipped);
+    const showHint = input.enabled && (!input.touchUI || !!e || !!f || this.rickshaw.flipped || hints.length > 1);
     this.game.hud.setHint(showHint ? hints.join(" · ") : "");
     if (input.touchUI) input.touchUI.style.display = input.enabled ? "" : "none";
     input.setButtonLabel("interact", e ? e.label : null);
