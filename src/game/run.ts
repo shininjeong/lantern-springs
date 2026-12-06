@@ -12,6 +12,7 @@ import { Lanterns, LANTERN_BONUS_MS, LANTERN_COUNT } from "./lanterns";
 import { Effects } from "./effects";
 import { BATHS, type BathId } from "../world/layout";
 import { GODS } from "../world/gods";
+import { garage, type Skin } from "./garage";
 
 export interface RunResult {
   totalMs: number; // 실제 걸린 시간 (서버가 검사)
@@ -40,10 +41,15 @@ export class Run {
   private sfx: Sfx;
   private lastPhase = 0;
   private returnTimer = 0; // 안내 완료 뒤 나루터로 돌아가기까지 남은 시간
+  private tpl: Templates;
+  private skin: Skin = garage.selected;
+  private trailAcc = 0;
 
   constructor(physics: Physics, tpl: Templates, village: VillageWorld, play: Play, sfx: Sfx, hooks: RunHooks = {}) {
     this.play = play;
     this.sfx = sfx;
+    this.tpl = tpl;
+    this.setSkin(garage.selected);
     this.baths = new Baths(physics, tpl, village, play.scene);
     this.barrels = new Barrels(physics, tpl, play);
     this.barrels.onThrow = () => sfx.whoosh();
@@ -113,11 +119,34 @@ export class Run {
       this.baths.update(dt);
       this.guests.update(dt);
       this.lanterns.update(dt, t);
+      this.trail(dt);
       this.effects.update(dt);
       this.renderStatus();
       this.guide(t);
       this.sounds();
     });
+  }
+
+  setSkin(skin: Skin) {
+    this.skin = skin;
+    this.play.rickshaw.setDeco(skin.deco ? this.tpl[skin.deco] : null);
+    const k = skin.perk;
+    this.play.rickshaw.tune = { speed: k.speed, pull: k.pull, steer: k.steer };
+    this.play.perk = k;
+  }
+
+  // 꾸민 인력거가 달릴 때 지나간 자리에 불티·꽃잎·금빛
+  private trail(dt: number) {
+    const s = this.skin;
+    const R = this.play.rickshaw;
+    if (!s.trail || Math.abs(R.speed) < 2) return;
+    this.trailAcc += dt * 22;
+    while (this.trailAcc >= 1) {
+      this.trailAcc--;
+      const p = R.toWorld(new THREE.Vector3(-1.0, 1.2 + Math.random() * 0.7, (Math.random() - 0.5) * 1.2));
+      const o = s.trailKind === "petal" ? { life: 1.6, size: 0.06, gravity: 0.5 } : s.trailKind === "ember" ? { life: 0.9, size: 0.05, gravity: -0.8 } : { life: 1.1, size: 0.055, gravity: 0 };
+      this.effects.burst(p, s.trail, 1, 0.7, o);
+    }
   }
 
   get totalMs() {

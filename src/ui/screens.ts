@@ -1,6 +1,7 @@
 import { api, ApiFail, type Entry, type Top } from "../api/client";
 import { formatMs, type RunResult } from "../game/run";
 import { isMobile } from "../lib/quality";
+import { garage, SKINS, type Skin } from "../game/garage";
 
 const NAME_KEY = "lantern-name";
 
@@ -14,6 +15,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
 
 export interface ScreenHandlers {
   onStart: (name: string) => void;
+  onSkin: (skin: Skin) => void;
 }
 
 // 타이틀 · 결과 화면 (랭킹 · 방명록 포함)
@@ -83,9 +85,45 @@ export class Screens {
       this.handlers.onStart(name);
     });
     c.append(form);
+    c.append(this.skinPicker());
     c.append(this.howTo());
     const tabs = this.tabs();
     c.append(tabs);
+  }
+
+  // 타고 갈 인력거 고르기 (못 받은 건 자물쇠 + 조건)
+  private skinPicker() {
+    const box = h("div", "skins");
+    box.append(h("div", "skins-title", "타고 갈 인력거"));
+    const row = h("div", "skins-row");
+    const info = h("div", "skins-info");
+    const draw = () => {
+      row.replaceChildren();
+      const cur = garage.selected;
+      for (const sk of SKINS) {
+        const open = garage.isUnlocked(sk.id);
+        const b = h("button", `skin${sk.id === cur.id ? " on" : ""}${open ? "" : " locked"}`);
+        b.type = "button";
+        b.append(h("span", "icon", open ? sk.icon : "🔒"), h("span", "nm", sk.name));
+        b.onclick = () => {
+          if (!open) {
+            info.textContent = `🔒 ${sk.name} — 받는 법: ${sk.need} · ${sk.perkText}`;
+            return;
+          }
+          garage.select(sk.id);
+          this.handlers.onSkin(sk);
+          info.textContent = `${sk.icon} ${sk.name}: ${sk.perkText}`;
+          draw();
+        };
+        row.append(b);
+      }
+    };
+    draw();
+    const locked = SKINS.filter((sk) => !garage.isUnlocked(sk.id));
+    const cur = garage.selected;
+    info.textContent = `${cur.icon} ${cur.name}: ${cur.perkText}` + (locked.length ? ` (🔒 인력거를 눌러 받는 법 보기)` : "");
+    box.append(row, info);
+    return box;
   }
 
   private howTo() {
@@ -214,7 +252,7 @@ export class Screens {
   }
 
   // ---- 결과 ----
-  async result(name: string, res: RunResult, save: Promise<{ rank: number; bestMs: number; isBest: boolean }> | null, onAgain: () => void) {
+  async result(name: string, res: RunResult, fresh: Skin[], save: Promise<{ rank: number; bestMs: number; isBest: boolean }> | null, onAgain: () => void) {
     this.show();
     const c = this.card;
     const full = "★".repeat(res.stars);
@@ -225,6 +263,7 @@ export class Screens {
       h("p", "stars", `${full} ${res.stars}/15`),
       h("p", "small", `받은 팁: 엽전 ${res.tips}냥`),
     );
+    for (const sk of fresh) c.append(h("p", "unlock", `${sk.icon} 새 인력거를 받았어요! ${sk.name} — ${sk.perkText}`));
     const saved = h("p", "sub", save ? "기록 저장 중…" : "이번 판은 기록을 저장하지 못했어요.");
     c.append(saved);
     const again = h("button", "primary", "다시 하기");

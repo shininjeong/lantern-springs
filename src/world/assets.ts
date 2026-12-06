@@ -18,10 +18,10 @@ export interface Template {
 
 export type Templates = Record<string, Template>;
 
-// GLB 하나(village.v3.glb)에서 모델 틀과 충돌 상자를 꺼냄
+// GLB 하나(village.v4.glb)에서 모델 틀과 충돌 상자를 꺼냄
 export async function loadTemplates(onProgress?: (ratio: number) => void): Promise<Templates> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(mediaUrl("models/village.v3.glb"), (e) => {
+  const gltf = await loader.loadAsync(mediaUrl("models/village.v4.glb"), (e) => {
     if (e.total) onProgress?.(e.loaded / e.total);
   });
   const out: Templates = {};

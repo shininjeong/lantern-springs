@@ -153,3 +153,15 @@ table.rank tr.me td { background: rgba(255, 196, 107, 0.16); }
 .god-bubble .fill[data-level="low"] { background: #ff6a5a; }
 .screen .stars { color: var(--gold); font-size: 17px; letter-spacing: 1px; margin: 4px 0; white-space: nowrap; }
 @media (max-width: 640px) { .god-bubble .say { font-size: 12px; } }
+
+/* 인력거 고르기 */
+.skins { margin: 12px 0 4px; }
+.skins-title { font-size: 13px; opacity: 0.8; margin-bottom: 6px; }
+.skins-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.card button.skin { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font-size: 12px; line-height: 1.2; }
+.card button.skin .icon { font-size: 22px; }
+.card button.skin.on { border-color: var(--gold); background: rgba(255, 196, 107, 0.22); }
+.card button.skin.locked { opacity: 0.55; }
+.skins-info { font-size: 12px; opacity: 0.8; margin-top: 6px; min-height: 1.2em; word-break: keep-all; }
+.card .unlock { color: var(--gold); font-weight: 700; margin: 6px 0; }
+.rank td:last-child { white-space: nowrap; }

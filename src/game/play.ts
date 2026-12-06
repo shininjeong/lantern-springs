@@ -3,6 +3,7 @@ import type { Game } from "./game";
 import type { Physics } from "../core/physics";
 import { Input } from "../core/input";
 import { FollowCamera } from "../core/camera";
+import type { Perk } from "./garage";
 import { Player } from "../player/player";
 import { PULL_LOCAL, Rickshaw } from "../vehicle/rickshaw";
 import type { Templates } from "../world/assets";
@@ -26,6 +27,7 @@ export class Play {
   focus = new THREE.Vector3();
   penaltyMs = 0; // R 다시 세우기 벌점 (판 진행 중에만)
   running = false;
+  perk: Perk = { speed: 1, pull: 1, steer: 1, bump: 1, reach: 1 }; // 지금 탄 인력거의 성능 차이
   extraPrompts: (() => Prompt | null)[] = []; // 문·나무통 등이 추가
   extraHints: ((touch: boolean) => string | null)[] = []; // 상황 안내 (예: 나무통에 막힘)
   onFixed: ((dt: number) => void)[] = [];

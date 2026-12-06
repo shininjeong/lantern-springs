@@ -10,6 +10,7 @@ import { Play } from "./game/play";
 import { Run } from "./game/run";
 import { Sfx } from "./audio/sfx";
 import { Screens } from "./ui/screens";
+import { garage } from "./game/garage";
 import { api } from "./api/client";
 
 async function boot() {
@@ -47,15 +48,17 @@ async function boot() {
       game.hud.toast(`기록 저장 없이 진행해요: ${(e as Error).message}`, 4);
     }
   };
-  const screens = new Screens({ onStart: (name) => void startRun(name) });
+  const screens = new Screens({ onStart: (name) => void startRun(name), onSkin: (sk) => run.setSkin(sk) });
   const run = new Run(physics, tpl, world, play, sfx, {
     onFinished: (res) => {
       play.input.enabled = false;
       const save = runId ? api.finishRun(runId, playerName, res.totalMs, res.lanterns, res.stars) : null;
       runId = null;
       game.hud.toast("🎆 신령 다섯 분 모두 안내 완료! 🎆", 3.4);
+      const fresh = garage.award(res);
+      if (fresh.length) setTimeout(() => run.setSkin(garage.selected), 3800);
       // 불꽃놀이를 잠깐 보여 준 뒤 결과 화면
-      setTimeout(() => void screens.result(playerName, res, save, () => void startRun(playerName)), 3800);
+      setTimeout(() => void screens.result(playerName, res, fresh, save, () => void startRun(playerName)), 3800);
     },
   });
   play.input.enabled = false;

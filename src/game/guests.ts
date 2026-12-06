@@ -273,7 +273,7 @@ export class Guests {
 
   private bump(g: Guest, scale: number) {
     this.bumpCool = 1.2;
-    g.patience = Math.max(0, g.patience - g.god.bumpCost * scale);
+    g.patience = Math.max(0, g.patience - g.god.bumpCost * scale * this.play.perk.bump);
     this.speak(g.god.lines.bump, 1.8);
     this.events.onBump?.();
   }

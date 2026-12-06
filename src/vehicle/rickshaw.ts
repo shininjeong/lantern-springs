@@ -25,6 +25,9 @@ export class Rickshaw {
   colliders: RAPIER.Collider[] = [];
   steer = 0;
   private flippedTime = 0;
+  private deco: THREE.Object3D | null = null;
+  // 인력거 종류별 작은 성능 차이 (1 = 기본)
+  tune = { speed: 1, pull: 1, steer: 1 };
 
   constructor(physics: Physics, body: Template, wheel: Template, start: V2, yaw: number) {
     const world = physics.world;
@@ -69,6 +72,13 @@ export class Rickshaw {
   get speed() {
     return this.vc.currentVehicleSpeed();
   }
+  // 꾸미기 모양 바꾸기 (충돌·무게는 그대로)
+  setDeco(tpl: Template | null) {
+    if (this.deco) this.mesh.remove(this.deco);
+    this.deco = tpl ? tpl.object.clone() : null;
+    if (this.deco) this.mesh.add(this.deco);
+  }
+
   get velocity() {
     const v = this.body.linvel();
     return new THREE.Vector3(v.x, v.y, v.z);
@@ -99,20 +109,20 @@ export class Rickshaw {
     let push = 0, brake = 0, steerTarget = 0;
     if (input) {
       const forward = input.move.y;
-      const maxF = input.run ? 10.5 : 8.5;
-      if (forward > 0.05) push = 900 * forward * Math.max(0, 1 - Math.max(0, sp) / maxF);
+      const maxF = (input.run ? 10.5 : 8.5) * this.tune.speed;
+      if (forward > 0.05) push = 900 * this.tune.pull * forward * Math.max(0, 1 - Math.max(0, sp) / maxF);
       else if (forward < -0.05) {
         if (sp > 0.6) brake = 6;
         else push = 500 * forward * Math.max(0, 1 - Math.max(0, -sp) / 3);
       } else brake = 1.5;
-      const steerMax = 0.7 - Math.min(0.3, Math.abs(sp) * 0.025);
+      const steerMax = (0.7 - Math.min(0.3, Math.abs(sp) * 0.025)) * this.tune.steer;
       steerTarget = -input.move.x * steerMax;
       // 제자리·천천히 돌기: 끄는 사람이 손잡이를 돌리듯 몸체를 직접 돌림 (빠를수록 약하게)
       const turn = input.move.x;
       const w = 1 - Math.min(1, Math.abs(sp) / 4);
       if (Math.abs(turn) > 0.1 && w > 0 && this.upright > 0.6) {
         const r = this.body.rotation();
-        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -turn * 1.7 * w * dt).multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -turn * 1.7 * this.tune.steer * w * dt).multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
         this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
         const v = this.body.linvel();
         const f = new THREE.Vector3(1, 0, 0).applyQuaternion(q);

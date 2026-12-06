@@ -53,7 +53,7 @@ export class Lanterns {
   update(dt: number, t: number) {
     const P = this.play;
     const me = P.driving ? P.rickshaw.position : P.player.feet;
-    const reach = P.driving ? 2.6 : 1.5;
+    const reach = (P.driving ? 2.6 : 1.5) * P.perk.reach;
     this.items.forEach((it, i) => {
       if (it.taken) {
         // 모으면 작아지며 위로 사라짐
