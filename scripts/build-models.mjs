@@ -1,5 +1,5 @@
 // 등불 온천 마을의 3D 모델을 코드로 만들어 GLB(Meshopt 압축) 하나로 저장합니다.
-// 실행: npm run assets:build  →  public/media/models/village.v1.glb
+// 실행: npm run assets:build  →  public/media/models/village.v2.glb
 // - 색은 버텍스 컬러(텍스처 파일 없음). 재질: vc(일반) · glow(등불·창문) · tint(손님 옷, 실행 중 색 바꿈) · water
 // - 이름이 col_ 로 시작하는 빈 노드 = 충돌 상자(크기 = scale, 회전 = rotation). 화면에는 안 그림.
 import * as THREE from "three";
@@ -10,7 +10,7 @@ import { reorder, quantize, meshopt, dedup, weld } from "@gltf-transform/functio
 import { MeshoptEncoder } from "meshoptimizer";
 import { mkdirSync } from "node:fs";
 
-const OUT = "public/media/models/village.v1.glb";
+const OUT = "public/media/models/village.v2.glb";
 
 // ---------- 모양 도우미 ----------
 class Model {
@@ -117,7 +117,9 @@ const C = {
 {
   const m = model("hall");
   m.box(C.stone, [23, 0.9, 23], [0, 0.45, 0]);
-  for (let i = 0; i < 3; i++) m.box(C.stoneDark, [6, 0.3, 1], [0, 0.15 + i * 0.3, 12 - i * 0.5]);
+  // 정문 계단: 한 칸 0.3m (걸어서 오를 수 있게, 충돌 상자도 같은 크기)
+  m.box(C.stoneDark, [8, 0.3, 0.6], [0, 0.15, 12.4]);
+  m.box(C.stoneDark, [8, 0.6, 0.6], [0, 0.3, 11.8]);
   const tiers = [
     { s: 18, h: 4.2, wall: C.woodRed, roof: C.roofTeal },
     { s: 15, h: 3.6, wall: C.plaster, roof: C.roofTeal },
@@ -163,6 +165,8 @@ const C = {
   m.box(0x2a1a10, [4.8, 1.1, 0.25], [0, 4.6, 9.15]);
   m.box(C.gold, [4.2, 0.7, 0.05], [0, 4.6, 9.3]);
   m.col("col_base", [23, 0.9, 23], [0, 0.45, 0]);
+  m.col("col_step1", [8, 0.3, 0.6], [0, 0.15, 12.4]);
+  m.col("col_step2", [8, 0.6, 0.6], [0, 0.3, 11.8]);
   m.col("col_body", [18.4, 17, 18.4], [0, 9.4, 0]);
 }
 
