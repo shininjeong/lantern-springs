@@ -76,6 +76,17 @@ export class Play {
     this.player.setOnFoot(true);
   }
 
+  // 판 시작: 나루터로 되돌림
+  resetPositions() {
+    if (this.driving) this.dismount();
+    this.rickshaw.placeAt(FERRY.start, Math.PI / 2);
+    const start = new THREE.Vector3(FERRY.start[0] + 1.2, 0, FERRY.start[1] - 3.6);
+    start.y = groundHeight(start.x, start.z);
+    this.player.teleport(start, Math.PI);
+    this.cam.yaw = 0;
+    this.cam.pitch = 0.32;
+  }
+
   resetRickshaw() {
     this.rickshaw.resetToRoad();
     if (this.running) {
@@ -147,6 +158,7 @@ export class Play {
       this.focus.copy(this.player.feet);
       this.cam.distance += (6.5 - this.cam.distance) * Math.min(1, dt * 2);
     }
+    if (!input.enabled) this.cam.yaw += dt * 0.06;
     this.cam.update(dt, this.focus, input);
     this.world.update(t);
     this.sky.update(dt, this.focus);
@@ -158,7 +170,9 @@ export class Play {
     if (f) hints.push(`F ${f.label}`);
     if (this.rickshaw.flipped) hints.push("R 인력거 다시 세우기");
     if (!hints.length) hints.push(this.driving ? "W/S 끌기·멈추기 · A/D 방향 · Shift 빨리" : "WASD 이동 · Shift 달리기 · 마우스 드래그로 둘러보기");
-    this.game.hud.setHint(input.touchUI ? (e || f || this.rickshaw.flipped ? hints.join(" · ") : "") : hints.join(" · "));
+    const showHint = input.enabled && (!input.touchUI || !!e || !!f || this.rickshaw.flipped);
+    this.game.hud.setHint(showHint ? hints.join(" · ") : "");
+    if (input.touchUI) input.touchUI.style.display = input.enabled ? "" : "none";
     input.setButtonLabel("interact", e ? e.label : null);
     input.setButtonLabel("grab", f ? f.label : null);
     input.endFrame();

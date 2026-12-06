@@ -139,6 +139,15 @@ export class Rickshaw {
     return this.flippedTime > 1.2;
   }
 
+  placeAt(at: V2, yaw: number) {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    this.body.setTranslation({ x: at[0], y: groundHeight(at[0], at[1]) + 0.9, z: at[1] }, true);
+    this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.flippedTime = 0;
+  }
+
   // 가장 가까운 길 위에 똑바로 다시 세움
   resetToRoad() {
     const p = this.position;

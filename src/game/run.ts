@@ -85,6 +85,7 @@ export class Run {
   }
 
   start() {
+    this.play.resetPositions();
     this.play.penaltyMs = 0;
     this.play.running = true;
     for (const id of Object.keys(BATHS) as BathId[]) this.baths.close(id);

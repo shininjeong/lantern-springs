@@ -9,6 +9,8 @@ import { groundHeight } from "./world/layout";
 import { Play } from "./game/play";
 import { Run } from "./game/run";
 import { Sfx } from "./audio/sfx";
+import { Screens } from "./ui/screens";
+import { api } from "./api/client";
 
 async function boot() {
   const loading = document.createElement("div");
@@ -31,18 +33,50 @@ async function boot() {
 
   const play = new Play(game, physics, tpl, world, sky);
   const sfx = new Sfx();
-  const run = new Run(physics, tpl, world, play, sfx);
+  let runId: string | null = null;
+  let playerName = "";
+  const startRun = async (name: string) => {
+    playerName = name;
+    runId = null;
+    run.start();
+    play.input.enabled = true;
+    sfx.fanfare(false);
+    try {
+      runId = (await api.startRun(game.backend, game.quality)).runId;
+    } catch (e) {
+      game.hud.toast(`기록 저장 없이 진행해요: ${(e as Error).message}`, 4);
+    }
+  };
+  const screens = new Screens({ onStart: (name) => void startRun(name) });
+  const run = new Run(physics, tpl, world, play, sfx, {
+    onFinished: (ms) => {
+      play.input.enabled = false;
+      const save = runId ? api.finishRun(runId, playerName, ms) : null;
+      runId = null;
+      setTimeout(() => void screens.result(playerName, ms, save, () => void startRun(playerName)), 1200);
+    },
+  });
+  play.input.enabled = false;
+  screens.title();
   addEventListener("keydown", (e) => {
-    if (e.code === "KeyM" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-      game.hud.toast(sfx.toggleMute() ? "소리 끔 (M)" : "소리 켬 (M)");
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.code === "KeyM") game.hud.toast(sfx.toggleMute() ? "소리 끔 (M)" : "소리 켬 (M)");
+    if (e.code === "Escape" && play.running) {
+      run.stop();
+      play.input.enabled = false;
+      runId = null;
+      screens.title("이번 판은 그만했어요.");
     }
   });
-  if (new URLSearchParams(location.search).get("autostart") === "1") run.start();
+  if (new URLSearchParams(location.search).get("autostart") === "1") {
+    screens.hide();
+    void startRun("테스트");
+  }
 
   loading.classList.add("done");
   setTimeout(() => loading.remove(), 600);
   game.start(() => game.renderFrame());
-  exposeForTests({ game, physics, world, groundHeight, play, run, sfx });
+  exposeForTests({ game, physics, world, groundHeight, play, run, sfx, screens });
 }
 
 // ?test=1 일 때만 자동 확인용 정보를 열어 둠 (서버 검사에는 영향 없음)
