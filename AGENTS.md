@@ -20,6 +20,7 @@
 - Worker 실행 위치: `placement.region = "aws:ap-southeast-1"`
 - DB: **Neon** (`aws-ap-southeast-1`) + **Hyperdrive**. Worker에서는 항상 `env.HYPERDRIVE.connectionString` 으로 연결하고, 요청마다 클라이언트를 새로 만듭니다. Neon 연결 문자열을 코드에 직접 넣지 않습니다.
 - Worker 를 새로 만들거나 늘리지 않습니다. Pages·별도 API 서버도 만들지 않습니다.
+- 배포: `main` 에 push 하면 Cloudflare Workers Builds 가 `npm run build` → `npx wrangler deploy` 를 자동 실행합니다. 결과 확인: `gh api repos/shininjeong/open-world-3d/commits/main/check-runs`
 
 ## 비밀값
 - 비밀값은 **`wrangler secret put`(배포)** 과 **`.dev.vars`(로컬)** 에만 둡니다.
@@ -45,8 +46,10 @@
 ## 명령어
 - `npm run dev` — 화면 개발 서버 (Vite)
 - `npm run build` — 타입 검사 + 빌드 (`dist`)
-- `npm run preview` — 빌드 후 Worker 로 로컬 실행 (`wrangler dev`, `/api` 포함)
-- `npm run deploy` — 빌드 후 Cloudflare 배포
+- `npm run cf:dev` — `.dev.vars` 를 불러와 Worker 로 로컬 실행 (`/api`·Hyperdrive 포함)
+- `npm run preview` — 빌드 후 `npm run cf:dev`
+- `git push` (main) — **자동 빌드·배포 (기본 배포 방법)**
+- `npm run deploy` — 수동 배포. 자동 배포가 실패했을 때만 사용
 - `npx neonctl ...` — Neon 관리 (프로젝트 로컬 설치)
 
 ## 하지 말 것
