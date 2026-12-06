@@ -71,10 +71,15 @@ export class Baths {
       this.doors[site.id] = { bath: site.id, body, frame, joint, mesh, center: toWorld(new THREE.Vector3(0, 1.4, 3.85)), openTimer: 0 };
 
       // 하차 구역 / 입장 구역
+      // 하차 구역: 탕 건물 바로 앞부터 길 끝(하차 지점) 너머까지 넓게 → 문 앞까지 끌고 와도 손님이 내림
       const db = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      const dy = groundHeight(site.drop[0], site.drop[1]);
+      const front = toWorld(new THREE.Vector3(0, 0, 4.6));
+      const dropPt = new THREE.Vector3(site.drop[0], 0, site.drop[1]);
+      const mid = front.clone().add(dropPt).multiplyScalar(0.5);
+      const halfLen = front.distanceTo(new THREE.Vector3(dropPt.x, front.y, dropPt.z)) / 2 + 4;
+      const dy = Math.max(groundHeight(site.drop[0], site.drop[1]), place.position.y);
       const drop = world.createCollider(
-        sensor(RAPIER.ColliderDesc.cuboid(4, 2, 4).setTranslation(site.drop[0], dy + 1, site.drop[1]).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })),
+        sensor(RAPIER.ColliderDesc.cuboid(5.5, 3, halfLen).setTranslation(mid.x, dy + 1, mid.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })),
         db,
       );
       const entryPos = toWorld(new THREE.Vector3(0, 1.2, 0.2));
