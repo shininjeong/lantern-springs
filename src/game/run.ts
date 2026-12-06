@@ -46,20 +46,20 @@ export class Run {
       },
     });
 
-    // 문 열기 (걸어 다닐 때, 문 근처에서 E)
+    // 문 열기: 걸어 다닐 때, 손님이 그 탕 문 앞에 와 있을 때만 E (그 밖엔 E = 인력거 끌기)
     play.extraPrompts.push(() => {
       if (play.driving) return null;
-      const id = this.baths.nearestDoor(play.player.feet, 3.2);
-      if (!id) return null;
-      const open = this.baths.isOpen(id);
+      const g = this.guests.current;
+      if (!g || !["alighting", "atDoor", "entering"].includes(g.state)) return null;
+      const id = this.baths.nearestDoor(play.player.feet, 3.4);
+      if (id !== g.bath || this.baths.isOpen(id)) return null;
       return {
         key: "E",
-        label: open ? `${BATHS[id].name} 문 닫기` : `${BATHS[id].name} 문 열기`,
+        label: `${BATHS[id].name} 문 열기`,
         run: () => {
-          if (open) this.baths.close(id);
-          else this.baths.open(id);
+          this.baths.open(id);
           sfx.door();
-          hooks.onDoor?.(!open);
+          hooks.onDoor?.(true);
         },
       };
     });
