@@ -126,3 +126,14 @@ table.rank tr.me td { background: rgba(255, 196, 107, 0.16); }
 .entry b { color: #ffe3b3; }
 .entry span { word-break: break-all; }
 .entry small { color: #a99b83; }
+
+/* 좁은 화면(휴대폰): 상태 줄을 왼쪽 위로, 미니맵과 겹치지 않게 */
+@media (max-width: 640px) {
+  .hud-stats { font-size: 11px; padding: 3px 7px; }
+  .hud-status {
+    left: 8px; top: 36px; transform: none; max-width: calc(100vw - 150px);
+    white-space: normal; text-align: left; font-size: 13px; padding: 6px 10px; line-height: 1.4;
+  }
+  .hud-toast { top: auto; bottom: 230px; max-width: calc(100vw - 32px); white-space: normal; text-align: center; font-size: 14px; }
+  .touch-buttons button { width: 70px; height: 70px; font-size: 13px; line-height: 1.2; padding: 4px; }
+}
