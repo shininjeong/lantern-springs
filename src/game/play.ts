@@ -115,12 +115,13 @@ export class Play {
   private prompts(): Prompt[] {
     const out: Prompt[] = [];
     if (this.driving) out.push({ key: "E", label: "내리기", run: () => this.dismount() });
-    else if (this.player.feet.distanceTo(this.pullPoint()) < 2.3 && this.rickshaw.upright > 0.6) {
-      out.push({ key: "E", label: "인력거 끌기", run: () => this.mount() });
-    }
+    // 문 열기·나무통 같은 일이 먼저 (인력거를 문 앞에 세워도 E 가 문을 엶)
     for (const fn of this.extraPrompts) {
       const p = fn();
       if (p && !out.some((o) => o.key === p.key)) out.push(p);
+    }
+    if (!this.driving && !out.some((o) => o.key === "E") && this.player.feet.distanceTo(this.pullPoint()) < 2.3 && this.rickshaw.upright > 0.6) {
+      out.push({ key: "E", label: "인력거 끌기", run: () => this.mount() });
     }
     return out;
   }
