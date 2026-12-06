@@ -26,6 +26,8 @@ export interface Top {
   rank: number;
   name: string;
   ms: number;
+  lanterns: number;
+  stars: number | null;
   renderer: string;
 }
 export interface Entry {
@@ -37,10 +39,10 @@ export interface Entry {
 export const api = {
   startRun: (renderer: string, quality: string) =>
     call<{ runId: string }>("/api/runs/start", { method: "POST", body: JSON.stringify({ renderer, quality }) }),
-  finishRun: (runId: string, name: string, durationMs: number) =>
-    call<{ rank: number; bestMs: number; isBest: boolean }>(`/api/runs/${runId}/finish`, {
+  finishRun: (runId: string, name: string, durationMs: number, lanterns: number, stars: number) =>
+    call<{ rank: number; bestMs: number; scoreMs: number; isBest: boolean }>(`/api/runs/${runId}/finish`, {
       method: "POST",
-      body: JSON.stringify({ name, durationMs, guests: 5 }),
+      body: JSON.stringify({ name, durationMs, guests: 5, lanterns, stars }),
     }),
   leaderboard: (fresh = false) => call<{ top: Top[] }>(`/api/leaderboard${fresh ? `?t=${Date.now()}` : ""}`),
   guestbook: (fresh = false) => call<{ entries: Entry[] }>(`/api/guestbook${fresh ? `?t=${Date.now()}` : ""}`),

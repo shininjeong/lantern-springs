@@ -1,5 +1,5 @@
 import { api, ApiFail, type Entry, type Top } from "../api/client";
-import { formatMs } from "../game/run";
+import { formatMs, type RunResult } from "../game/run";
 import { isMobile } from "../lib/quality";
 
 const NAME_KEY = "lantern-name";
@@ -47,7 +47,7 @@ export class Screens {
   title(note?: string) {
     this.show();
     const c = this.card;
-    c.append(h("div", "logo", "등불 온천 마을"), h("p", "sub", "해 질 녘 온천 마을. 인력거로 손님 5명을 원하는 탕까지 가장 빨리 모셔다 드리세요."));
+    c.append(h("div", "logo", "등불 온천 마을"), h("p", "sub", "밤마다 신령님들이 쉬러 오는 온천 마을. 인력거로 신령 다섯 분을 원하는 탕까지 빨리, 살살 모셔다 드리세요."));
     if (note) c.append(h("p", "note", note));
     const form = h("form", "start");
     const input = h("input");
@@ -102,7 +102,9 @@ export class Screens {
     }
     d.append(
       t,
-      h("p", "small", "손님을 태우려면 나루터에서 인력거를 멈추세요. 탕 앞 구역에서 멈추면 손님이 내려요. 인력거에서 내려 문을 열어 주면 손님이 들어가고, 인력거와 함께 나루터로 자동으로 돌아와요. 물에 빠지면 R(폰은 ↺)로 꺼내요."),
+      h("p", "small", "신령님을 태우려면 나루터에서 인력거를 멈추세요. 탕 앞 구역에서 멈추면 신령님이 내려요. 인력거에서 내려 문을 열어 주면 신령님이 들어가고, 인력거와 함께 나루터로 자동으로 돌아와요. 물에 빠지면 R(폰은 ↺)로 꺼내요."),
+      h("p", "small", "신령님 머리 위 막대는 인내심이에요. 늦거나 덜컹거리면 줄어들고, 많이 남을수록 별(★)과 팁을 더 받아요."),
+      h("p", "small", "떠다니는 등불 🏮을 하나 모을 때마다 기록이 1초 줄어요 (모두 15개)."),
       h("p", "small", "길을 막은 나무통은 인력거로 밀리지 않아요. 내려서 들어 길 밖으로 던지세요."),
     );
     return d;
@@ -149,7 +151,7 @@ export class Screens {
     const t = h("table", "rank");
     for (const r of top) {
       const tr = h("tr", r.name === highlight ? "me" : undefined);
-      tr.append(h("td", "n", `${r.rank}`), h("td", "name", r.name), h("td", "time", formatMs(r.ms)), h("td", "small", r.renderer === "webgpu" ? "WebGPU" : "WebGL2"));
+      tr.append(h("td", "n", `${r.rank}`), h("td", "name", r.name), h("td", "time", formatMs(r.ms)), h("td", "small", `🏮${r.lanterns}${r.stars ? ` ★${r.stars}` : ""}`));
       t.append(tr);
     }
     return t;
@@ -212,10 +214,17 @@ export class Screens {
   }
 
   // ---- 결과 ----
-  async result(name: string, ms: number, save: Promise<{ rank: number; bestMs: number; isBest: boolean }> | null, onAgain: () => void) {
+  async result(name: string, res: RunResult, save: Promise<{ rank: number; bestMs: number; isBest: boolean }> | null, onAgain: () => void) {
     this.show();
     const c = this.card;
-    c.append(h("div", "logo small", "손님 5명 안내 완료!"), h("div", "bigtime", formatMs(ms)));
+    const full = "★".repeat(res.stars);
+    c.append(
+      h("div", "logo small", "신령 다섯 분 안내 완료!"),
+      h("div", "bigtime", formatMs(res.scoreMs)),
+      h("p", "small", `걸린 시간 ${formatMs(res.totalMs)} · 등불 ${res.lanterns}개${res.lanterns ? ` -${res.lanterns}초` : ""}`),
+      h("p", "stars", `${full} ${res.stars}/15`),
+      h("p", "small", `받은 팁: 엽전 ${res.tips}냥`),
+    );
     const saved = h("p", "sub", save ? "기록 저장 중…" : "이번 판은 기록을 저장하지 못했어요.");
     c.append(saved);
     const again = h("button", "primary", "다시 하기");

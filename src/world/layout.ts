@@ -52,13 +52,14 @@ export const BARREL_SPOTS: { at: V2; dir: V2 }[] = [
   { at: [57, 17], dir: [1, 0.35] },
 ];
 
-// 손님 5명 (매 판 같은 순서 → 공정한 랭킹)
-export const GUEST_ORDER: { bath: BathId; tint: number; name: string }[] = [
-  { bath: "open", tint: 0xd9534f, name: "붉은 두루마기 손님" },
-  { bath: "herb", tint: 0x4f7bd9, name: "파란 저고리 손님" },
-  { bath: "fall", tint: 0xe0b84a, name: "노란 장옷 손님" },
-  { bath: "herb", tint: 0x9b59b6, name: "보라 치마 손님" },
-  { bath: "open", tint: 0x3aa57a, name: "초록 도포 손님" },
+// 떠다니는 등불 15개: 길 위 + 언덕·풀밭 지름길. 하나 모을 때마다 기록 -1초
+export const LANTERN_SPOTS: V2[] = [
+  [0, 76], [-2.5, 58], [2.5, 40], // 나루터 길
+  [-13.4, 13.4], [13.4, -13.4], // 등불관 둘레
+  [30, 30], [56, 22], [60, 0], // 동쪽 다리 · 폭포탕 길
+  [0, -32], [0, -58], [-12, -46], // 북쪽 언덕
+  [-28, -2], [-46, -6], // 서쪽 대숲
+  [-18, 44], [18, 56], // 풀밭 지름길
 ];
 
 // ---- 높이 ----

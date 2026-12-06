@@ -49,11 +49,13 @@ async function boot() {
   };
   const screens = new Screens({ onStart: (name) => void startRun(name) });
   const run = new Run(physics, tpl, world, play, sfx, {
-    onFinished: (ms) => {
+    onFinished: (res) => {
       play.input.enabled = false;
-      const save = runId ? api.finishRun(runId, playerName, ms) : null;
+      const save = runId ? api.finishRun(runId, playerName, res.totalMs, res.lanterns, res.stars) : null;
       runId = null;
-      setTimeout(() => void screens.result(playerName, ms, save, () => void startRun(playerName)), 1200);
+      game.hud.toast("🎆 신령 다섯 분 모두 안내 완료! 🎆", 3.4);
+      // 불꽃놀이를 잠깐 보여 준 뒤 결과 화면
+      setTimeout(() => void screens.result(playerName, res, save, () => void startRun(playerName)), 3800);
     },
   });
   play.input.enabled = false;

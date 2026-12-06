@@ -8,11 +8,22 @@ import type { Play } from "./play";
 import { Baths } from "./baths";
 import { Guests } from "./guests";
 import { Barrels } from "./barrels";
-import { BATHS, GUEST_ORDER, type BathId } from "../world/layout";
+import { Lanterns, LANTERN_BONUS_MS, LANTERN_COUNT } from "./lanterns";
+import { Effects } from "./effects";
+import { BATHS, type BathId } from "../world/layout";
+import { GODS } from "../world/gods";
+
+export interface RunResult {
+  totalMs: number; // 실제 걸린 시간 (서버가 검사)
+  lanterns: number;
+  scoreMs: number; // 랭킹 기록 = 실제 시간 - 등불 × 1초
+  stars: number; // 5~15
+  tips: number;
+}
 
 export interface RunHooks {
   onServed?: (count: number, bath: BathId) => void;
-  onFinished?: (totalMs: number) => void;
+  onFinished?: (result: RunResult) => void;
   onDoor?: (open: boolean) => void;
 }
 
@@ -21,6 +32,8 @@ export class Run {
   baths: Baths;
   guests: Guests;
   barrels: Barrels;
+  lanterns: Lanterns;
+  effects: Effects;
   minimap = new Minimap();
   arrow: THREE.Mesh;
   private play: Play;
@@ -34,17 +47,36 @@ export class Run {
     this.baths = new Baths(physics, tpl, village, play.scene);
     this.barrels = new Barrels(physics, tpl, play);
     this.barrels.onThrow = () => sfx.whoosh();
+    this.effects = new Effects(play.scene);
+    this.effects.onBoom = () => sfx.boom();
+    this.lanterns = new Lanterns(tpl, play);
+    this.lanterns.onCollect = (pos, n) => {
+      sfx.pickup();
+      this.effects.pop(pos);
+      play.hud.toast(`🏮 등불 ${n}/${LANTERN_COUNT} · 기록 -${n}초`, 1.4);
+    };
     this.guests = new Guests(physics, tpl, this.baths, play, play.scene, {
       onBoard: () => sfx.chime(),
-      onServed: (n, b) => {
+      onBump: () => sfx.bump(),
+      onServed: (n, b, stars, pos) => {
         sfx.bell();
-        if (n < 5) this.returnTimer = 1.4;
+        this.effects.welcome(pos, stars);
+        if (n < 5) this.returnTimer = 2.2;
         hooks.onServed?.(n, b);
       },
       onFinished: () => {
         play.running = false;
         sfx.fanfare(true);
-        hooks.onFinished?.(this.totalMs);
+        sfx.stopBgm();
+        // 카메라를 살짝 하늘로 들고, 보는 쪽 하늘에 불꽃
+        play.cam.pitch = -0.1;
+        const cam = play.camera;
+        const fwd = new THREE.Vector3();
+        cam.getWorldDirection(fwd);
+        fwd.y = 0;
+        fwd.normalize();
+        this.effects.fireworks(cam.position.clone().addScaledVector(fwd, 34).setY(cam.position.y - 4));
+        hooks.onFinished?.(this.result);
       },
     });
 
@@ -80,6 +112,8 @@ export class Run {
       }
       this.baths.update(dt);
       this.guests.update(dt);
+      this.lanterns.update(dt, t);
+      this.effects.update(dt);
       this.renderStatus();
       this.guide(t);
       this.sounds();
@@ -90,6 +124,12 @@ export class Run {
     return Math.round(this.guests.elapsedMs + this.play.penaltyMs);
   }
 
+  get result(): RunResult {
+    const totalMs = this.totalMs;
+    const lanterns = this.lanterns.collected;
+    return { totalMs, lanterns, scoreMs: totalMs - lanterns * LANTERN_BONUS_MS, stars: this.guests.totalStars, tips: this.guests.tips };
+  }
+
   start() {
     this.returnTimer = 0;
     this.play.resetPositions();
@@ -97,12 +137,15 @@ export class Run {
     this.play.running = true;
     for (const id of Object.keys(BATHS) as BathId[]) this.baths.close(id);
     this.barrels.resetAll();
+    this.lanterns.reset();
     this.guests.start();
+    this.sfx.startBgm();
   }
 
   stop() {
     this.play.running = false;
     this.guests.stop();
+    this.sfx.stopBgm();
     this.play.hud.setStatus("");
   }
 
@@ -110,7 +153,7 @@ export class Run {
     const tgt = this.guests.target;
     const me = this.play.focus;
     const heading = this.play.driving ? this.play.rickshaw.heading : this.play.player.heading;
-    this.minimap.draw(me, heading, tgt?.point ?? null, t);
+    this.minimap.draw(me, heading, tgt?.point ?? null, t, this.lanterns.remaining);
     if (!tgt) {
       this.arrow.visible = false;
       return;
@@ -133,9 +176,10 @@ export class Run {
   private renderStatus() {
     if (!this.guests.active) return;
     const tgt = this.guests.target;
-    const n = Math.min(this.guests.served + 1, GUEST_ORDER.length);
+    const n = Math.min(this.guests.served + 1, GODS.length);
+    const lan = this.lanterns.collected;
     this.play.hud.setStatus(
-      `⏱ <b>${formatMs(this.totalMs)}</b> · 손님 <b>${this.guests.finished ? 5 : n}/5</b>${tgt ? ` · ${tgt.label}` : ""}`,
+      `⏱ <b>${formatMs(this.totalMs)}</b>${lan ? ` · 🏮 <b>-${lan}초</b>` : ""} · 신령 <b>${this.guests.finished ? 5 : n}/5</b>${tgt ? ` · ${tgt.label}` : ""}`,
     );
   }
 }

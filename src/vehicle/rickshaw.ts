@@ -69,6 +69,10 @@ export class Rickshaw {
   get speed() {
     return this.vc.currentVehicleSpeed();
   }
+  get velocity() {
+    const v = this.body.linvel();
+    return new THREE.Vector3(v.x, v.y, v.z);
+  }
   get position() {
     const t = this.body.translation();
     return new THREE.Vector3(t.x, t.y, t.z);

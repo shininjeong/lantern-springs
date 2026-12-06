@@ -18,10 +18,10 @@ export interface Template {
 
 export type Templates = Record<string, Template>;
 
-// GLB 하나(village.v2.glb)에서 모델 틀과 충돌 상자를 꺼냄
+// GLB 하나(village.v3.glb)에서 모델 틀과 충돌 상자를 꺼냄
 export async function loadTemplates(onProgress?: (ratio: number) => void): Promise<Templates> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(mediaUrl("models/village.v2.glb"), (e) => {
+  const gltf = await loader.loadAsync(mediaUrl("models/village.v3.glb"), (e) => {
     if (e.total) onProgress?.(e.loaded / e.total);
   });
   const out: Templates = {};
@@ -43,6 +43,11 @@ export async function loadTemplates(onProgress?: (ratio: number) => void): Promi
       if (mat.name === "glow") {
         mat.emissive = new THREE.Color(0xffa04a);
         mat.emissiveIntensity = 2.6;
+        mesh.castShadow = false;
+      }
+      if (mat.name === "spirit") {
+        mat.emissive = new THREE.Color(0xffe6b0);
+        mat.emissiveIntensity = 1.1;
         mesh.castShadow = false;
       }
       if (mat.name === "water") {
