@@ -45,7 +45,8 @@ export class Barrels {
     }
 
     play.extraPrompts.push(() => {
-      if (play.driving) return null;
+      // 인력거를 끄는 중: 앞에 나무통이 있으면 내리지 않고 F 한 번으로 길 밖으로 밀어냄
+      if (play.driving) return this.ahead().length ? { key: "F", label: "나무통 치우기", run: () => this.sweep() } : null;
       if (this.held) return { key: "F", label: "나무통 던지기", run: () => this.throwHeld() };
       const b = this.nearest(play.player.feet, 1.9);
       return b ? { key: "F", label: "나무통 잡기", run: () => this.grab(b) } : null;
@@ -56,8 +57,43 @@ export class Barrels {
       this.checkBlocked(dt, t);
     });
     play.extraHints.push((touch) =>
-      this.blocked ? (touch ? "나무통이 길을 막았어요! [타기]로 내려서 [잡기]로 치우세요" : "나무통이 길을 막았어요! E로 내려서 F로 들어 던지세요") : null,
+      this.blocked ? (touch ? "나무통이 길을 막았어요! [나무통 치우기] 버튼을 누르세요" : "나무통이 길을 막았어요! F 로 치우세요") : null,
     );
+  }
+
+  // 인력거 앞 가까운 나무통들
+  private ahead() {
+    const R = this.play.rickshaw;
+    const front = R.toWorld(new THREE.Vector3(2.4, 0, 0));
+    return this.list.filter((b) => {
+      if (b === this.held) return false;
+      const p = b.body.translation();
+      return Math.hypot(p.x - front.x, p.z - front.z) < 4.2 && Math.abs(p.y - front.y) < 2.5;
+    });
+  }
+
+  // 앞 나무통을 양옆으로 걷어 냄 (인력거 앞 방향 기준 왼쪽 것은 왼쪽, 오른쪽 것은 오른쪽으로)
+  sweep() {
+    const R = this.play.rickshaw;
+    const h = R.heading;
+    const fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+    const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const c = R.position;
+    const list = this.ahead();
+    for (const b of list) {
+      const p = b.body.translation();
+      const rel = new THREE.Vector3(p.x - c.x, 0, p.z - c.z);
+      const dir = rel.dot(side) >= 0 ? 1 : -1;
+      const v = side.clone().multiplyScalar(dir * (11 + Math.random() * 2)).addScaledVector(fwd, 3);
+      b.body.setLinvel({ x: v.x, y: 5 + Math.random(), z: v.z }, true);
+      b.body.setAngvel({ x: Math.random() * 6 - 3, y: 0, z: Math.random() * 6 - 3 }, true);
+    }
+    this.stuckTime = 0;
+    this.blocked = false;
+    if (list.length) {
+      this.onThrow?.();
+      this.play.hud.toast(`나무통 ${list.length}개를 치웠어요!`, 1.6);
+    }
   }
 
   nearest(p: THREE.Vector3, max: number) {
@@ -140,7 +176,7 @@ export class Barrels {
     this.blocked = near && this.stuckTime > 0.5;
     if (this.blocked && t - this.lastToast > 10) {
       this.lastToast = t;
-      P.hud.toast(P.input.touchUI ? "나무통이 길을 막았어요! [타기]로 내려서 [잡기]로 치우세요" : "나무통이 길을 막았어요! E로 내려서 F로 들어 던지세요", 4);
+      P.hud.toast(P.input.touchUI ? "나무통이 길을 막았어요! [나무통 치우기] 버튼을 누르면 한 번에 치워요" : "나무통이 길을 막았어요! F 를 누르면 한 번에 치워요", 4);
     }
     if (!P.driving && !this.held && this.blocked) this.blocked = this.nearest(P.player.feet, 6) !== null;
   }

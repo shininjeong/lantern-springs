@@ -155,7 +155,7 @@ table.rank tr.me td { background: rgba(255, 196, 107, 0.16); }
 @media (max-width: 640px) { .god-bubble .say { font-size: 12px; } }
 
 /* 인력거 고르기 */
-.skins { margin: 12px 0 4px; }
+.skins { margin: 12px 0 14px; }
 .skins-title { font-size: 13px; opacity: 0.8; margin-bottom: 6px; }
 .skins-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .card button.skin { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font-size: 12px; line-height: 1.2; }
