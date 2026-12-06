@@ -1,12 +1,12 @@
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./style.css";
-import * as THREE from "three/webgpu";
 import { Game } from "./game/game";
 import { Physics } from "./core/physics";
 import { loadTemplates } from "./world/assets";
 import { VillageWorld } from "./world/world";
 import { NightSky } from "./world/sky";
 import { groundHeight } from "./world/layout";
+import { Play } from "./game/play";
 
 async function boot() {
   const loading = document.createElement("div");
@@ -27,22 +27,12 @@ async function boot() {
     sky.setQuality(q);
   });
 
-  // 임시 카메라: 마을을 천천히 돌아봄 (3단계에서 주인공 카메라로 교체)
-  const focus = new THREE.Vector3();
-  game.onUpdate((dt, t) => {
-    physics.update(dt);
-    world.update(t);
-    const a = t * 0.05;
-    game.camera.position.set(Math.cos(a) * 70, 38, Math.sin(a) * 70 + 20);
-    focus.set(0, 6, 10);
-    game.camera.lookAt(focus);
-    sky.update(dt, focus);
-  });
+  const play = new Play(game, physics, tpl, world, sky);
 
   loading.classList.add("done");
   setTimeout(() => loading.remove(), 600);
   game.start(() => game.renderFrame());
-  exposeForTests({ game, physics, world, groundHeight });
+  exposeForTests({ game, physics, world, groundHeight, play });
 }
 
 // ?test=1 일 때만 자동 확인용 정보를 열어 둠 (서버 검사에는 영향 없음)
