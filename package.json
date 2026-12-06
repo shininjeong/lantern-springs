@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite build && wrangler dev",
-    "cf:dev": "wrangler dev",
+    "preview": "vite build && npm run cf:dev",
+    "cf:dev": "set -a && . ./.dev.vars && set +a && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "cf:types": "wrangler types"
   },
