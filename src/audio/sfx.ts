@@ -4,6 +4,7 @@ export class Sfx {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private rattle: { gain: GainNode } | null = null;
+  private bgm: { gain: GainNode; timer: number; next: number; step: number; note: number } | null = null;
   muted = false;
 
   constructor() {
@@ -125,6 +126,87 @@ export class Sfx {
     const notes = final ? [523, 659, 784, 1047, 1319] : [523, 784];
     notes.forEach((f, i) => this.tone(f, t + i * 0.13, 0.5, "triangle", 0.18));
   }
+  // 등불 모음: 맑은 두 음
+  pickup() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.tone(1175, t, 0.18, "sine", 0.16);
+    this.tone(1568, t + 0.07, 0.3, "sine", 0.14);
+  }
+  // 덜컹: 둔탁한 소리
+  bump() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.2, 260, 90, 0.4, 1.5);
+    this.tone(90, t, 0.18, "triangle", 0.12);
+  }
+  // 불꽃 터짐: 쿵 + 타닥타닥
+  boom() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.9, 180, 50, 0.5, 0.7);
+    for (let i = 0; i < 6; i++) this.noiseBurst(t + 0.25 + Math.random() * 0.6, 0.05, 4000, 2500, 0.08, 2);
+  }
+
+  // 배경 음악: 오음계(라·도·레·미·솔) 가야금 느낌 뜯는 소리 + 낮은 울림. 판 하는 동안만.
+  startBgm() {
+    const ctx = this.ensure();
+    if (!ctx || this.bgm) return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.5);
+    gain.connect(this.master!);
+    const bgm = { gain, timer: 0, next: ctx.currentTime + 0.2, step: 0, note: 4 };
+    const scale = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99];
+    const beat = 0.34; // 8분음표 길이(초)
+    const pluck = (f: number, t: number, vol: number) => {
+      for (const [mul, type, v, d] of [[1, "triangle", 1, 1.4], [2, "sine", 0.35, 0.7]] as const) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f * mul * 1.01, t);
+        o.frequency.exponentialRampToValueAtTime(f * mul, t + 0.08); // 살짝 꺾이는 농현 느낌
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol * v, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g).connect(gain);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      }
+    };
+    const tick = () => {
+      while (bgm.next < ctx.currentTime + 0.5) {
+        const t = bgm.next;
+        const s = bgm.step % 16;
+        if (s === 0 || s === 8) pluck(s === 0 ? 110 : 146.83, t, 0.09); // 낮은 울림
+        if (s % 4 === 0) this.noiseBurst(t, 0.06, 900, 500, 0.025, 1); // 장구 같은 가벼운 박
+        if (Math.random() < (s % 2 === 0 ? 0.75 : 0.35)) {
+          bgm.note = Math.max(0, Math.min(scale.length - 1, bgm.note + Math.round((Math.random() - 0.5) * 3.2)));
+          pluck(scale[bgm.note], t, 0.06);
+        }
+        bgm.step++;
+        bgm.next += beat;
+      }
+    };
+    tick();
+    bgm.timer = window.setInterval(tick, 150);
+    this.bgm = bgm;
+  }
+
+  stopBgm() {
+    const ctx = this.ctx;
+    if (!ctx || !this.bgm) return;
+    const b = this.bgm;
+    this.bgm = null;
+    clearInterval(b.timer);
+    b.gain.gain.cancelScheduledValues(ctx.currentTime);
+    b.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4);
+    setTimeout(() => b.gain.disconnect(), 2500);
+  }
+
   // 인력거 바퀴 소리: 속도에 따라 커짐
   setRattle(speed: number) {
     const ctx = this.ctx;

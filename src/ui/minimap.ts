@@ -82,10 +82,17 @@ export class Minimap {
     return c;
   }
 
-  draw(me: THREE.Vector3, heading: number, target: THREE.Vector3 | null, t: number) {
+  draw(me: THREE.Vector3, heading: number, target: THREE.Vector3 | null, t: number, dots: THREE.Vector3[] = []) {
     const g = this.ctx;
     g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     g.drawImage(this.base, 0, 0);
+    g.fillStyle = "#ff9a3d"; // 남은 등불
+    for (const d of dots) {
+      const [x, z] = this.toMap(d.x, d.z);
+      g.beginPath();
+      g.arc(x, z, 2.4 * this.dpr, 0, Math.PI * 2);
+      g.fill();
+    }
     if (target) {
       const [x, z] = this.toMap(target.x, target.z);
       g.strokeStyle = `rgba(255, 196, 107, ${0.55 + 0.45 * Math.sin(t * 6)})`;

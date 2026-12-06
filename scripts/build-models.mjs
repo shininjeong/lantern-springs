@@ -1,6 +1,6 @@
 // 등불 온천 마을의 3D 모델을 코드로 만들어 GLB(Meshopt 압축) 하나로 저장합니다.
-// 실행: npm run assets:build  →  public/media/models/village.v2.glb
-// - 색은 버텍스 컬러(텍스처 파일 없음). 재질: vc(일반) · glow(등불·창문) · tint(손님 옷, 실행 중 색 바꿈) · water
+// 실행: npm run assets:build  →  public/media/models/village.v3.glb
+// - 색은 버텍스 컬러(텍스처 파일 없음). 재질: vc(일반) · glow(등불·창문) · spirit(신령 후광·달빛) · water
 // - 이름이 col_ 로 시작하는 빈 노드 = 충돌 상자(크기 = scale, 회전 = rotation). 화면에는 안 그림.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -10,13 +10,13 @@ import { reorder, quantize, meshopt, dedup, weld } from "@gltf-transform/functio
 import { MeshoptEncoder } from "meshoptimizer";
 import { mkdirSync } from "node:fs";
 
-const OUT = "public/media/models/village.v2.glb";
+const OUT = "public/media/models/village.v3.glb";
 
 // ---------- 모양 도우미 ----------
 class Model {
   constructor(name) {
     this.name = name;
-    this.parts = { vc: [], glow: [], tint: [], water: [] };
+    this.parts = { vc: [], glow: [], spirit: [], water: [] };
     this.cols = [];
   }
   add(mat, geo, hex, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) {
@@ -49,6 +49,12 @@ class Model {
     g.rotateY(Math.PI / 4);
     g.computeVertexNormals();
     return this.add(mat, g, hex, pos, [0, 0, 0], [w / r, h, d / r]);
+  }
+  cone(hex, r, h, seg, pos, rot, mat = "vc", scl) {
+    return this.add(mat, new THREE.ConeGeometry(r, h, seg), hex, pos, rot, scl);
+  }
+  ring(hex, r, tube, pos, rot = [0, 0, 0], mat = "spirit") {
+    return this.add(mat, new THREE.TorusGeometry(r, tube, 6, 28), hex, pos, rot);
   }
   ball(hex, r, pos, scl = [1, 1, 1], mat = "vc", seg = 10) {
     return this.add(mat, new THREE.SphereGeometry(r, seg, Math.max(6, seg - 3)), hex, pos, [0, 0, 0], scl);
@@ -314,8 +320,91 @@ function personModel(name, outfitMat, outfitHex, hat) {
   m.ball(C.ink, 0.022, [0.06, 1.77, 0.155], [1, 1, 1], "vc", 6);
   if (hat) m.cyl(C.straw, 0.06, 0.42, 0.22, 12, [0, 1.98, 0]);
 }
-personModel("guest", "tint", C.cloth, false);
 personModel("porter", "vc", 0x2b3f6b, true);
+
+// ---------- 신령 손님 5분 (발이 원점, 앞 = +z, 키 약 1.9m) ----------
+// 우리 옛이야기의 신령을 바탕으로 새로 디자인한 모습
+function eyes(m, y, z, r = 0.022) {
+  for (const x of [-0.06, 0.06]) m.ball(C.ink, r, [x, y, z], [1, 1, 1], "vc", 6);
+}
+function robe(m, hex, top = 0.24, bottom = 0.42, h = 1.45) {
+  m.cyl(hex, top, bottom, h, 12, [0, h / 2, 0]); // 발까지 덮는 긴 옷
+  for (const x of [-0.34, 0.34]) m.box(hex, [0.16, 0.6, 0.16], [x, 1.15, 0.02], [0.2, 0, x > 0 ? -0.2 : 0.2]); // 소매
+}
+{
+  // 산신령: 흰 옷, 흰 상투, 긴 흰 수염, 지팡이, 등 뒤 후광
+  const m = model("god_mountain");
+  robe(m, 0xe9e4d6);
+  m.box(0x8a6b3a, [0.52, 0.08, 0.4], [0, 1.0, 0]); // 띠
+  m.ball(C.skin, 0.18, [0, 1.66, 0]);
+  m.ball(0xf4f1ea, 0.185, [0, 1.71, -0.03], [1, 0.8, 1]);
+  m.ball(0xf4f1ea, 0.09, [0, 1.9, -0.02]); // 상투
+  m.cone(0xf4f1ea, 0.13, 0.55, 8, [0, 1.36, 0.13], [Math.PI, 0, 0]); // 수염
+  for (const x of [-0.07, 0.07]) m.box(0xf4f1ea, [0.08, 0.025, 0.03], [x, 1.73, 0.165]); // 눈썹
+  eyes(m, 1.68, 0.165);
+  m.cyl(0x6b4a2a, 0.035, 0.04, 1.9, 6, [0.5, 0.95, 0.12]); // 지팡이
+  m.ball(0x6b4a2a, 0.08, [0.5, 1.92, 0.12]);
+  m.ring(0xfff1c4, 0.34, 0.025, [0, 1.72, -0.22]);
+}
+{
+  // 바람신 영등할매: 아래는 구름, 위는 하늘빛 옷, 회색 쪽머리, 등 뒤 바람 고리
+  const m = model("god_wind");
+  for (const [x, y, z, r] of [[0, 0.3, 0, 0.42], [0.3, 0.38, 0.12, 0.3], [-0.3, 0.36, -0.1, 0.32], [0.1, 0.62, -0.2, 0.3], [-0.15, 0.6, 0.2, 0.28]]) m.ball(0xe6f0f7, r, [x, y, z], [1, 0.75, 1]);
+  m.cyl(0x8fc3e6, 0.22, 0.36, 0.8, 12, [0, 1.05, 0]);
+  for (const x of [-0.32, 0.32]) m.box(0x8fc3e6, [0.15, 0.55, 0.15], [x, 1.15, 0.05], [0.3, 0, x > 0 ? -0.5 : 0.5]);
+  m.ball(C.skin, 0.17, [0, 1.62, 0]);
+  m.ball(0x9a9a9a, 0.175, [0, 1.66, -0.03], [1, 0.85, 1]);
+  m.ball(0x9a9a9a, 0.1, [0, 1.62, -0.2]); // 쪽머리
+  m.box(0xd4a24a, [0.26, 0.03, 0.03], [0, 1.62, -0.22]); // 비녀
+  eyes(m, 1.63, 0.155);
+  m.ring(0xfff1c4, 0.42, 0.02, [0, 1.25, -0.15], [0.3, 0, 0]);
+  m.ring(0xfff1c4, 0.3, 0.018, [0, 1.25, -0.15], [-0.4, 0.6, 0]);
+}
+{
+  // 조왕신(부뚜막 신): 붉은 옷, 둥근 몸, 머리 위에 타오르는 불씨
+  const m = model("god_hearth");
+  robe(m, 0xb8442a, 0.3, 0.46, 1.4);
+  m.ball(0xb8442a, 0.36, [0, 1.05, 0], [1, 0.9, 1]); // 둥근 배
+  m.box(0x2b2320, [0.7, 0.09, 0.5], [0, 0.95, 0]); // 검은 띠
+  m.ball(C.skin, 0.19, [0, 1.6, 0]);
+  m.ball(0xd0603a, 0.05, [0, 1.58, 0.18]); // 붉은 코
+  eyes(m, 1.64, 0.17, 0.026);
+  m.cone(C.lantern, 0.16, 0.5, 8, [0, 1.98, 0], undefined, "glow"); // 불꽃
+  m.ball(C.lantern, 0.17, [0, 1.8, 0], [1, 0.8, 1], "glow");
+  m.cone(0xffd46a, 0.07, 0.28, 6, [0.05, 1.98, 0.03], undefined, "glow");
+}
+{
+  // 달님: 은빛 옷, 은은하게 빛나는 둥근 달 얼굴, 초승달 머리꽂이
+  const m = model("god_moon");
+  robe(m, 0x9aa3d6, 0.22, 0.4, 1.4);
+  m.box(0xd8dcf0, [0.5, 0.08, 0.38], [0, 1.0, 0]);
+  m.ball(0xfff6d8, 0.27, [0, 1.68, 0], [1, 1, 0.9], "spirit", 14); // 달 얼굴
+  eyes(m, 1.72, 0.235, 0.028);
+  m.box(0xd36a8a, [0.08, 0.02, 0.02], [0, 1.6, 0.24]); // 미소
+  m.ring(0xfff1c4, 0.12, 0.03, [0.2, 1.92, 0], [0, 0, 0.6]); // 초승달 머리꽂이
+  m.ring(0xfff1c4, 0.4, 0.015, [0, 1.68, -0.18]);
+}
+{
+  // 용왕님: 청록 옷, 금빛 띠와 관, 뿔, 긴 수염, 빛나는 여의주
+  const m = model("god_dragon");
+  robe(m, 0x2e7a6e, 0.28, 0.46, 1.45);
+  m.box(0xd4a24a, [0.62, 0.1, 0.48], [0, 1.0, 0]);
+  m.box(0xd4a24a, [0.08, 0.6, 0.02], [0, 1.3, 0.25]);
+  m.ball(0xc9d9a8, 0.19, [0, 1.66, 0]); // 연둣빛 얼굴
+  m.cyl(0xd4a24a, 0.16, 0.2, 0.14, 10, [0, 1.85, 0]); // 관
+  for (const x of [-0.12, 0.12]) m.cone(0xf0e2b0, 0.04, 0.32, 6, [x * 1.3, 2.0, -0.05], [-0.35, 0, x > 0 ? -0.5 : 0.5]); // 뿔
+  for (const x of [-0.1, 0.1]) m.box(0x1d3a33, [0.025, 0.025, 0.5], [x * 1.6, 1.6, 0.35], [0.3, x > 0 ? 0.5 : -0.5, 0]); // 수염
+  eyes(m, 1.69, 0.17, 0.026);
+  m.ball(0xdff6ff, 0.12, [0.36, 1.05, 0.28], [1, 1, 1], "spirit", 12); // 여의주
+}
+
+// ---------- 떠다니는 등불 (중심 원점) ----------
+{
+  const m = model("float_lantern");
+  m.ball(C.lantern, 0.32, [0, 0, 0], [1, 1.25, 1], "glow", 12);
+  for (const y of [-0.38, 0.38]) m.cyl(C.ink, 0.13, 0.13, 0.07, 8, [0, y, 0]);
+  m.cyl(0xc0392b, 0.02, 0.04, 0.3, 5, [0, -0.56, 0]); // 술
+}
 
 // ---------- 나무통 (중심 원점, 반지름 0.43, 높이 0.9) ----------
 {
@@ -375,11 +464,12 @@ const scene = doc.createScene("village");
 const mats = {
   vc: doc.createMaterial("vc").setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.85).setMetallicFactor(0),
   glow: doc.createMaterial("glow").setBaseColorFactor([1, 1, 1, 1]).setEmissiveFactor([1, 0.62, 0.3]).setRoughnessFactor(0.6).setMetallicFactor(0),
-  tint: doc.createMaterial("tint").setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.8).setMetallicFactor(0),
+  spirit: doc.createMaterial("spirit").setBaseColorFactor([1, 1, 1, 1]).setEmissiveFactor([1, 0.93, 0.75]).setRoughnessFactor(0.5).setMetallicFactor(0),
   water: doc.createMaterial("water").setBaseColorFactor([0.55, 0.85, 0.95, 0.8]).setAlphaMode("BLEND").setRoughnessFactor(0.15).setMetallicFactor(0),
 };
 const strength = doc.createExtension(KHRMaterialsEmissiveStrength).createEmissiveStrength().setEmissiveStrength(2.4);
 mats.glow.setExtension("KHR_materials_emissive_strength", strength);
+mats.spirit.setExtension("KHR_materials_emissive_strength", strength);
 
 let tris = 0;
 for (const m of models) {

@@ -99,7 +99,7 @@ export class Play {
       this.player.setOnFoot(false);
     }
     this.cam.yaw = 0;
-    this.game.hud.toast("나루터로 돌아왔어요! 다음 손님이 타요", 2.6);
+    this.game.hud.toast("나루터로 돌아왔어요! 다음 신령님이 기다려요", 2.6);
   }
 
   resetRickshaw() {
@@ -114,6 +114,9 @@ export class Play {
     }
   }
 
+  get camera() {
+    return this.game.camera;
+  }
   get hud() {
     return this.game.hud;
   }

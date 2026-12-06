@@ -15,6 +15,7 @@ const LIMITS = {
   guestbookPerMinute: 1,
 };
 const MIN_REAL_MS = 90_000; // 손님 5명을 90초 안에 안내하는 건 불가능 → 거절
+const MAX_LANTERNS = 15; // 월드에 떠 있는 등불 수 (src/game/lanterns.ts 와 같아야 함)
 const CLOCK_SLACK_MS = 3_000; // 서버가 잰 시간보다 빠르게 적으면 거절 (통신 지연 여유 3초)
 
 const json = (data: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -81,6 +82,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       const name = validName(body.name, 2, 12);
       const durationMs = validInt(body.durationMs, 30_000, 1_800_000, "bad_duration");
       validInt(body.guests, 5, 5, "bad_guests");
+      const lanterns = body.lanterns === undefined ? 0 : validInt(body.lanterns, 0, MAX_LANTERNS, "bad_lanterns");
+      const stars = body.stars === undefined ? null : validInt(body.stars, 5, 15, "bad_stars");
       if (durationMs < MIN_REAL_MS) throw new ApiError(400, "impossible", "이 기록은 받을 수 없어요.");
       const person = await personHash(request, env);
       return await withDb(env, ctx, async (db) => {
@@ -91,12 +94,13 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
         if (lim.rows[0].n >= LIMITS.finishPerHour) throw new ApiError(429, "too_many_finishes", "기록은 1시간에 20번까지 올릴 수 있어요.");
         const upd = await db.query(
           `UPDATE runs
-              SET status = 'finished', finished_at = now(), player_name = $2, duration_ms = $3, guests_served = 5
+              SET status = 'finished', finished_at = now(), player_name = $2, duration_ms = $3, guests_served = 5,
+                  lanterns = $6, stars = $7
             WHERE id = $1 AND person_hash = $4 AND status = 'started'
               AND started_at > now() - interval '30 minutes'
               AND $3 >= extract(epoch FROM (now() - started_at)) * 1000 - $5
           RETURNING id`,
-          [runId, name, durationMs, person, CLOCK_SLACK_MS],
+          [runId, name, durationMs, person, CLOCK_SLACK_MS, lanterns, stars],
         );
         if (!upd.rowCount) {
           const chk = await db.query(
@@ -109,22 +113,30 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
           if (!r.fresh) throw new ApiError(410, "run_expired", "너무 오래된 판이에요. 새로 시작해 주세요.");
           throw new ApiError(400, "too_fast", "서버가 잰 시간보다 빠른 기록은 받을 수 없어요.");
         }
-        const best = await db.query("SELECT duration_ms FROM leaderboard WHERE player_name = $1", [name]);
-        const bestMs: number = best.rows[0].duration_ms;
+        const scoreMs = durationMs - lanterns * 1000;
+        const best = await db.query("SELECT score_ms FROM leaderboard WHERE player_name = $1", [name]);
+        const bestMs: number = best.rows[0].score_ms;
         const rank = await db.query(
-          "SELECT count(*)::int + 1 AS rank FROM leaderboard WHERE duration_ms < $1 AND player_name <> $2",
+          "SELECT count(*)::int + 1 AS rank FROM leaderboard WHERE score_ms < $1 AND player_name <> $2",
           [bestMs, name],
         );
-        return json({ rank: rank.rows[0].rank, bestMs, isBest: bestMs === durationMs });
+        return json({ rank: rank.rows[0].rank, bestMs, scoreMs, isBest: bestMs === scoreMs });
       });
     }
 
     if (path === "/api/leaderboard" && method === "GET") {
       return await withDb(env, ctx, async (db) => {
         const { rows } = await db.query(
-          "SELECT player_name, duration_ms, renderer FROM leaderboard ORDER BY duration_ms, finished_at LIMIT 20",
+          "SELECT player_name, score_ms, lanterns, stars, renderer FROM leaderboard ORDER BY score_ms, finished_at LIMIT 20",
         );
-        const top = rows.map((r, i) => ({ rank: i + 1, name: r.player_name, ms: r.duration_ms, renderer: r.renderer }));
+        const top = rows.map((r, i) => ({
+          rank: i + 1,
+          name: r.player_name,
+          ms: r.score_ms,
+          lanterns: r.lanterns,
+          stars: r.stars,
+          renderer: r.renderer,
+        }));
         return json({ top }, 200, { "cache-control": "public, max-age=30" });
       });
     }
