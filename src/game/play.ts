@@ -38,6 +38,7 @@ export class Play {
   private sky: NightSky;
   private lookIdle = 0;
   private waterWarned = false;
+  private baseFov: number;
 
   constructor(game: Game, physics: Physics, tpl: Templates, world: VillageWorld, sky: NightSky) {
     this.game = game;
@@ -46,6 +47,7 @@ export class Play {
     this.sky = sky;
     this.input = new Input(game.renderer.domElement);
     this.cam = new FollowCamera(game.camera, groundHeight);
+    this.baseFov = game.camera.fov;
     const start = new THREE.Vector3(FERRY.start[0] + 1.2, 0, FERRY.start[1] - 3.6);
     start.y = groundHeight(start.x, start.z);
     this.player = new Player(physics, tpl.porter, start);
@@ -185,6 +187,14 @@ export class Play {
     }
     if (!input.enabled) this.cam.yaw += dt * 0.06;
     this.cam.update(dt, this.focus, input);
+    // 빨리 달릴수록 화면이 살짝 넓어져 속도감이 남 (기본 시야각 + 최대 9도)
+    const cam = this.game.camera;
+    const fast = this.driving ? Math.max(0, Math.abs(this.rickshaw.speed) - 7) / 5 : 0;
+    const fov = this.baseFov + Math.min(1, fast) * 9;
+    if (Math.abs(cam.fov - fov) > 0.05) {
+      cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
+      cam.updateProjectionMatrix();
+    }
     this.world.update(t);
     this.sky.update(dt, this.focus);
     for (const fn of this.onFrame) fn(dt, t);

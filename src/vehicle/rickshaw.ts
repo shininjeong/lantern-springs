@@ -109,8 +109,10 @@ export class Rickshaw {
     let push = 0, brake = 0, steerTarget = 0;
     if (input) {
       const forward = input.move.y;
-      const maxF = (input.run ? 10.5 : 8.5) * this.tune.speed;
-      if (forward > 0.05) push = 900 * this.tune.pull * forward * Math.max(0, 1 - Math.max(0, sp) / maxF);
+      // 달리기(Shift·조이스틱 끝까지): 최고 속도와 끄는 힘을 확실히 올림 (8.5 → 13.5 m/s)
+      const maxF = (input.run ? 13.5 : 8.5) * this.tune.speed;
+      const pull = 900 * (input.run ? 1.45 : 1) * this.tune.pull;
+      if (forward > 0.05) push = pull * forward * Math.max(0, 1 - Math.max(0, sp) / maxF);
       else if (forward < -0.05) {
         if (sp > 0.6) brake = 6;
         else push = 500 * forward * Math.max(0, 1 - Math.max(0, -sp) / 3);
